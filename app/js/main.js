@@ -61,6 +61,7 @@ class App {
     this.setTool("select");
     this.resize();
     this.fitView();
+    this.recomputeFree();
     this.renderInspector();
     this.requestRender();
   }
@@ -137,7 +138,7 @@ class App {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const ui = {
       selection: this.selection,
-      showFree: this.tool === "place" || this.tool === "flex" || (this.tool === "select" && !!this.drag),
+      showFree: this.tool === "place" || this.tool === "flex" || this.tool === "road" || this.tool === "select",
       freeConns: this.freeConns,
       ghost: this.tool === "place" ? this.ghost : null,
       snapTarget: this.snapTarget,
@@ -793,12 +794,20 @@ class App {
 
   // ---- keyboard ------------------------------------------------------------
   onKey(e) {
-    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase();
+    const inField = e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+    // Escape and undo/redo always work — even while a field is focused (blur it
+    // first so the change you're undoing is the layout, not the text box).
+    if (k === "escape") { if (inField) e.target.blur(); this.onEscape(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "y")) {
+      if (inField) e.target.blur();
+      e.preventDefault();
+      if (k === "y" || (k === "z" && e.shiftKey)) this.redo(); else this.undo();
+      return;
+    }
+    if (inField) return;
     if (e.code === "Space") { this._space = true; return; }
     if ((e.ctrlKey || e.metaKey)) {
-      if (k === "z" && !e.shiftKey) { e.preventDefault(); this.undo(); return; }
-      if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); this.redo(); return; }
       if (k === "a") { e.preventDefault(); this.selectAll(); return; }
       if (k === "s") { e.preventDefault(); IO.downloadProject(this.scene); return; }
       if (k === "d") { e.preventDefault(); const p = this.selection.size === 1 ? findPiece(this.scene, [...this.selection][0]) : null; if (p) this.duplicatePiece(p); return; }
@@ -838,6 +847,12 @@ class App {
     }
   }
   onEscape() {
+    // Cancel an in-progress drag/move, restoring the pre-drag state.
+    if (this.drag) {
+      if (this.drag.pre) { this.scene = this.drag.pre; }
+      this.drag = null; this.rubber = null; this.snapTarget = null;
+      this.changed(); return;
+    }
     if (this.tool === "flex" && this.flexNodes.length) { this.flexNodes = []; this.requestRender(); return; }
     if (this.tool === "room" && this.roomPoints.length) { this.roomPoints = []; this.requestRender(); return; }
     if (this.tool === "area" && this.areaPoints.length) { this.areaPoints = []; this.requestRender(); return; }

@@ -2135,6 +2135,250 @@
      "code": 55,
      "length_mm": 95.0,
      "cross_angle_deg": 12.0
+    },
+    {
+     "id": "peco-n-code55-streamline:SL-E399",
+     "sku": "SL-E399",
+     "name": "3-Way Turnout Left",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 165.0,
+     "radius_mm": 457.0,
+     "angle_deg": 12.0,
+     "hand": "left"
+    },
+    {
+     "id": "peco-n-code55-streamline:SL-U1399",
+     "sku": "SL-U1399",
+     "name": "Single Slip (12°)",
+     "type": "crossing",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 130.0,
+     "cross_angle_deg": 12.0
+    },
+    {
+     "id": "peco-n-code55-streamline:SL-E389M",
+     "sku": "SL-E389M",
+     "name": "Medium Radius Left (curved lead)",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 155.0,
+     "radius_mm": 610.0,
+     "angle_deg": 10.0,
+     "hand": "left"
+    },
+    {
+     "id": "peco-n-code55-streamline:SL-E390M",
+     "sku": "SL-E390M",
+     "name": "Medium Radius Right (curved lead)",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 155.0,
+     "radius_mm": 610.0,
+     "angle_deg": 10.0,
+     "hand": "right"
+    },
+    {
+     "id": "peco-n-code55-streamline:SL-300L",
+     "sku": "SL-300L",
+     "name": "Long Flexible Track 914mm (code 55)",
+     "type": "flex",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 914.0
+    }
+   ]
+  },
+  {
+   "id": "peco-n-code80-setrack",
+   "brand": "Peco",
+   "system": "Setrack",
+   "scale": "N",
+   "gauge_mm": 9.0,
+   "code": 80,
+   "roadbed": false,
+   "ballast": "#6c675d",
+   "rail": "#43423d",
+   "tie": "#544f47",
+   "url": "https://peco-uk.com/",
+   "parts": [
+    {
+     "id": "peco-n-code80-setrack:ST-10",
+     "sku": "ST-10",
+     "name": "Standard Straight 174mm",
+     "type": "straight",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 174.0
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-11",
+     "sku": "ST-11",
+     "name": "Double Straight 348mm",
+     "type": "straight",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 348.0
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-12",
+     "sku": "ST-12",
+     "name": "Half Standard Straight 87mm",
+     "type": "straight",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 87.0
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-13",
+     "sku": "ST-13",
+     "name": "Short Straight 43.5mm",
+     "type": "straight",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 43.5
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-14",
+     "sku": "ST-14",
+     "name": "Standard Curve 1st Radius (R263.5, 22.5°)",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 263.5,
+     "angle_deg": 22.5
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-15",
+     "sku": "ST-15",
+     "name": "Standard Curve 2nd Radius (R298.5, 22.5°)",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 298.5,
+     "angle_deg": 22.5
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-16",
+     "sku": "ST-16",
+     "name": "Double Curve 1st Radius (R263.5, 45°)",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 263.5,
+     "angle_deg": 45.0
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-17",
+     "sku": "ST-17",
+     "name": "Double Curve 2nd Radius (R298.5, 45°)",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 298.5,
+     "angle_deg": 45.0
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-18",
+     "sku": "ST-18",
+     "name": "Third Radius Curve (R333.4, 22.5°)",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 333.4,
+     "angle_deg": 22.5
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-5",
+     "sku": "ST-5",
+     "name": "Standard Left Point (R263.5)",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 174.0,
+     "radius_mm": 263.5,
+     "angle_deg": 22.5,
+     "hand": "left"
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-6",
+     "sku": "ST-6",
+     "name": "Standard Right Point (R263.5)",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 174.0,
+     "radius_mm": 263.5,
+     "angle_deg": 22.5,
+     "hand": "right"
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-7",
+     "sku": "ST-7",
+     "name": "'Y' Point (R263.5)",
+     "type": "wye",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 263.5,
+     "angle_deg": 11.25
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-8",
+     "sku": "ST-8",
+     "name": "Left Point Small Radius (R228.6)",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 152.0,
+     "radius_mm": 228.6,
+     "angle_deg": 22.5,
+     "hand": "left"
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-9",
+     "sku": "ST-9",
+     "name": "Right Point Small Radius (R228.6)",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 152.0,
+     "radius_mm": 228.6,
+     "angle_deg": 22.5,
+     "hand": "right"
+    },
+    {
+     "id": "peco-n-code80-setrack:ST-19",
+     "sku": "ST-19",
+     "name": "Crossing 22.5°",
+     "type": "crossing",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 100.0,
+     "cross_angle_deg": 22.5
     }
    ]
   },
@@ -2376,7 +2620,7 @@
   }
  ],
  "counts": {
-  "systems": 12,
-  "parts": 186
+  "systems": 13,
+  "parts": 206
  }
 }

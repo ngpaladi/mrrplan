@@ -2,7 +2,7 @@
 
 import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
-import { render, lighten, darken, trackDims, roadStyle, computeBridgeSpans, resampleByLength, textFont } from "./render.js";
+import { render, lighten, darken, trackDims, roadStyle, computeBridgeSpans, resampleByLength, textFont, gradeCrossings } from "./render.js";
 import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS, ROAD_STYLES, pathCenterline, worldConnectors } from "./model.js";
 import { pointInPolygon } from "./hittest.js";
 
@@ -209,6 +209,19 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
     const st = pieceStyle(p);
     parts.push(tiesSVG(p, st, box));
   }
+  // grade crossings: pave the road over the ties (rails drawn on top next)
+  for (const c of gradeCrossings(scene)) {
+    const d = trackDims(c.st); const style = roadStyle(c.road);
+    const along = Math.max(6, (d.ballastToe / Math.max(0.35, c.sinth)) * 1.2);
+    const across = Math.max(6, c.road.width);
+    const ang = Math.atan2(c.dir.y, c.dir.x) * 180 / Math.PI;
+    parts.push(
+      `<g transform="translate(${fmt(c.x - box.minx)},${fmt(c.y - box.miny)}) rotate(${fmt(ang)})">` +
+      `<rect x="${fmt(-along / 2)}" y="${fmt(-across / 2)}" width="${fmt(along)}" height="${fmt(across)}" fill="${style.fill}"/>` +
+      `<path d="M${fmt(-along / 2)},${fmt(-across / 2)}L${fmt(along / 2)},${fmt(-across / 2)}M${fmt(-along / 2)},${fmt(across / 2)}L${fmt(along / 2)},${fmt(across / 2)}" stroke="rgba(255,255,255,0.5)" stroke-width="${fmt(Math.max(0.6, across * 0.03))}"/></g>`
+    );
+  }
+
   // rails
   for (const p of tp) {
     if (p.tunnel) continue;

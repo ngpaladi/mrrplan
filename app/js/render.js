@@ -71,7 +71,7 @@ export function render(ctx, view) {
   // Bridges where track crosses water: deck under the track, structure over it.
   const bridges = computeBridgeSpans(scene);
   drawBridgeDecks(ctx, cam, bridges);
-  drawTrackLayers(ctx, cam, scene.pieces, view);
+  drawTrackLayers(ctx, cam, scene, view);
   drawBridgeSides(ctx, cam, bridges);
   drawTunnelPortals(ctx, cam, scene);
 
@@ -612,8 +612,8 @@ export function trackDims(st) {
   };
 }
 
-function drawTrackLayers(ctx, cam, pieces, view) {
-  const all = trackPieces(pieces);
+function drawTrackLayers(ctx, cam, scene, view) {
+  const all = trackPieces(scene.pieces);
   const tp = all.filter((p) => !p.tunnel);
   const tun = all.filter((p) => p.tunnel);
   const z = cam.zoom;
@@ -661,6 +661,9 @@ function drawTrackLayers(ctx, cam, pieces, view) {
     }
   }
 
+  // Grade crossings: road surface continues over the ties (rails drawn on top).
+  drawGradeCrossings(ctx, cam, scene, tp);
+
   // Pass 3: rails (two offset lines) with a subtle metallic highlight.
   if (showRails) {
     for (const p of tp) {
@@ -678,6 +681,56 @@ function drawTrackLayers(ctx, cam, pieces, view) {
 
 function trackPieces(pieces) {
   return pieces.filter((p) => p.kind === "track" || p.kind === "flex");
+}
+
+// A level (grade) crossing wherever a road crosses track: pave the road across
+// the ties so the two rails run through the road surface.
+export function gradeCrossings(scene) {
+  const roads = scene.pieces.filter((p) => p.kind === "road");
+  const track = scene.pieces.filter((p) => (p.kind === "track" || p.kind === "flex") && !p.tunnel);
+  if (!roads.length || !track.length) return [];
+  const out = [];
+  for (const road of roads) {
+    const rc = pathCenterline(road.nodes);
+    for (const p of track) {
+      const st = pieceStyle(p);
+      const tc = centerlinePolyline(p, 8);
+      for (let i = 1; i < rc.length; i++) {
+        for (let j = 1; j < tc.length; j++) {
+          const X = G.segIntersect(rc[i - 1], rc[i], tc[j - 1], tc[j]);
+          if (!X) continue;
+          const tdir = G.norm(G.sub(tc[j], tc[j - 1]));
+          const sinth = Math.abs(X.dir.x * tdir.y - X.dir.y * tdir.x);
+          out.push({ x: X.x, y: X.y, dir: X.dir, road, st, sinth });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function drawGradeCrossings(ctx, cam, scene, tp) {
+  const xs = gradeCrossings(scene);
+  if (!xs.length) return;
+  ctx.save(); ctx.lineJoin = "round";
+  for (const c of xs) {
+    const d = trackDims(c.st);
+    const s = Cam.toScreen(cam, c);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(c.dir.y, c.dir.x));
+    const along = Math.max(6, (d.ballastToe / Math.max(0.35, c.sinth)) * 1.2 * cam.zoom);
+    const across = Math.max(6, c.road.width * cam.zoom);
+    const style = roadStyle(c.road);
+    ctx.fillStyle = style.fill;
+    ctx.fillRect(-along / 2, -across / 2, along, across);
+    // crossing panel edge lines flush with the rails
+    ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = Math.max(0.6, across * 0.03);
+    ctx.beginPath();
+    ctx.moveTo(-along / 2, -across / 2); ctx.lineTo(along / 2, -across / 2);
+    ctx.moveTo(-along / 2, across / 2); ctx.lineTo(along / 2, across / 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 // Stroke a piece's centreline as a single colour/width (ballast passes).

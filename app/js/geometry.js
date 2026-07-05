@@ -76,7 +76,14 @@ export function inverseTransform(p, t) {
 // `stepMm` controls tessellation density.
 export function sampleSegment(seg, stepMm = 4) {
   if (seg.kind === "line") {
-    return [seg.a, seg.b];
+    const L = dist(seg.a, seg.b);
+    const n = Math.max(1, Math.ceil(L / stepMm));
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      pts.push({ x: seg.a.x + (seg.b.x - seg.a.x) * t, y: seg.a.y + (seg.b.y - seg.a.y) * t });
+    }
+    return pts;
   }
   // arc
   const total = Math.abs(seg.end - seg.start) * seg.r;
@@ -113,6 +120,18 @@ export function pointToSegment(p, a, b) {
   t = Math.max(0, Math.min(1, t));
   const cp = { x: a.x + t * abx, y: a.y + t * aby };
   return { dist: dist(p, cp), point: cp, t };
+}
+
+// Intersection point of segments ab and cd, or null if they don't cross.
+export function segIntersect(a, b, c, d) {
+  const r = { x: b.x - a.x, y: b.y - a.y };
+  const s = { x: d.x - c.x, y: d.y - c.y };
+  const denom = r.x * s.y - r.y * s.x;
+  if (Math.abs(denom) < 1e-9) return null;
+  const t = ((c.x - a.x) * s.y - (c.y - a.y) * s.x) / denom;
+  const u = ((c.x - a.x) * r.y - (c.y - a.y) * r.x) / denom;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+  return { x: a.x + t * r.x, y: a.y + t * r.y, dir: norm(r) };
 }
 
 // Catmull-Rom spline through points -> smooth polyline (for flex track).

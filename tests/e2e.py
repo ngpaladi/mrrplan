@@ -306,6 +306,29 @@ def main():
             check("scenery contours in export", elev["contour"], str(elev))
             check("track elevation shadow in export", elev["shadow"], str(elev))
 
+            # 24. Peco N range is fuller (setrack + streamline)
+            pn = page.evaluate("""() => window.__lib.systems.filter(s => s.brand==='Peco' && s.scale==='N')
+                .reduce((n,s)=>n+s.parts.length,0)""")
+            check("Peco N range expanded (>=28 parts)", pn >= 28, str(pn))
+
+            # 25. Grade crossing paves the road over the track
+            gc = page.evaluate("""() => { const a=window.app, lib=window.__lib; a.newLayout(); a.scene.units='mm';
+                a.scene.pieces.push({id:'rd',kind:'road',nodes:[{x:0,y:-300},{x:0,y:300}],width:110,style:'paved'});
+                const s=lib.systems.find(x=>x.id==='atlas-ho-code100').parts.find(y=>y.name.includes('Straight 9')).id;
+                a.selectPart(s); a.placeMove({x:-400,y:0}); a.placeDown({x:-400,y:0}); for(let i=0;i<3;i++) a.appendChain(s);
+                return window.mrr.exportSVG(a.scene,{}).includes('rgba(255,255,255,0.5)'); }""")
+            check("grade crossing rendered where road crosses track", gc, str(gc))
+
+            # 26. Undo works even from a focused input field
+            page.evaluate("""() => { const a=window.app, lib=window.__lib; a.newLayout();
+                const s=lib.systems.find(x=>x.id==='atlas-ho-code100').parts.find(y=>y.name.includes('Straight 9')).id;
+                a.selectPart(s); a.placeMove({x:0,y:0}); a.placeDown({x:0,y:0}); a.appendChain(s); a.setTool('select'); }""")
+            n_before = page.evaluate("() => window.app.scene.pieces.length")
+            page.click("#inspectorBody input[type=text]")
+            page.keyboard.press("Control+z"); page.wait_for_timeout(80)
+            n_after = page.evaluate("() => window.app.scene.pieces.length")
+            check("Ctrl+Z undoes from a focused field", n_after < n_before, f"{n_before} -> {n_after}")
+
             # Final console-error sweep
             check("no console errors during the whole session", not console_errors, "; ".join(console_errors[:5]))
 

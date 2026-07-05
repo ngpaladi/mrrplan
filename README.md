@@ -43,9 +43,10 @@ your benchwork and room, add scenery and buildings, and export a
   **gradual, blended edges** (adjustable per shape); **roads in five styles**
   (paved, highway, city, gravel, dirt) with proper lane markings; and building
   footprints — for artful, magazine-style plans.
-- **Bridges** — wherever track crosses water a bridge is drawn automatically,
-  spanning the whole crossing, selectable as **truss or girder** (per water body
-  or a scene-wide default).
+- **Bridges & grade crossings** — wherever track crosses water a bridge is drawn
+  automatically across the whole crossing (**truss or girder**); wherever a road
+  crosses track, a paved **level crossing** is drawn with the rails running
+  through it.
 - **Elevation, tunnels & terrain** — give track a **height**, mark it as a
   **tunnel** (hidden dashed track with stone portals), and add **contour lines**
   to scenery to shape hills.
