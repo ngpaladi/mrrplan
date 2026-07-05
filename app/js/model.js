@@ -16,6 +16,8 @@ export function newScene() {
     grid: { spacingMm: 25.4, majorMm: 304.8, snap: true, show: true },
     connectorSnap: true,
     background: "#f4f2ec",
+    blendScenery: true,
+    bridgeStyle: "truss",
     pieces: [],
   };
 }
@@ -60,9 +62,18 @@ export function makeArea(points, material = "grass") {
   return { id: uid("area"), kind: "area", points: points.map((p) => ({ x: p.x, y: p.y })), material };
 }
 
-export function makeRoad(nodes, widthMm = 360) {
-  return { id: uid("road"), kind: "road", nodes: nodes.map((p) => ({ x: p.x, y: p.y })), width: widthMm, color: "#8f9296", center: true };
+export function makeRoad(nodes, widthMm = 360, style = "paved") {
+  return { id: uid("road"), kind: "road", nodes: nodes.map((p) => ({ x: p.x, y: p.y })), width: widthMm, style };
 }
+
+// Road surface styles: fill, kerb, and centre-line / edge markings.
+export const ROAD_STYLES = {
+  paved: { name: "Paved", fill: "#8f9296", kerb: "#5c5f63", center: "dashed-yellow", edges: false },
+  highway: { name: "Highway", fill: "#7d8188", kerb: "#54575c", center: "double-yellow", edges: true },
+  street: { name: "City street", fill: "#9a9a9a", kerb: "#6f6f6f", center: "dashed-white", edges: false },
+  gravel: { name: "Gravel", fill: "#b4ac97", kerb: "#8f8975", center: "none", edges: false },
+  dirt: { name: "Dirt", fill: "#a3855c", kerb: "#7f6743", center: "none", edges: false },
+};
 
 // Smooth centreline for any node-based path (roads, flex).
 export function pathCenterline(nodes) {
@@ -75,10 +86,13 @@ export function makeStructure(x, y, w, h, rot = 0) {
 }
 
 // Scenery material palette (fill + optional edge). Extendable.
+// `deep` marks materials (water) that render a darker interior for depth.
 export const MATERIALS = {
+  benchwork: { name: "Benchwork", fill: "#caa878", edge: "#ac8a5c" },
+  sand: { name: "Sand / beach", fill: "#dccaa0", edge: "#c9b487" },
   grass: { name: "Grass", fill: "#8bab6a", edge: "#7a9a5b" },
   darkgrass: { name: "Meadow", fill: "#6f9457", edge: "#5f8449" },
-  water: { name: "Water", fill: "#6ea3c8", edge: "#5b90b6" },
+  water: { name: "Water", fill: "#6ea3c8", edge: "#5b90b6", deep: true },
   road: { name: "Road", fill: "#9a9a9a", edge: "#828282" },
   concrete: { name: "Concrete", fill: "#c9c6bd", edge: "#b3afa4" },
   ballastyard: { name: "Yard ballast", fill: "#9c9284", edge: "#8a8072" },

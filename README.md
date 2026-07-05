@@ -38,9 +38,13 @@ your benchwork and room, add scenery and buildings, and export a
 - **Benchwork & rooms** — draw rectangular baseboards, or **click corners for
   arbitrary-polygon benchwork** (L-shape, U-shape, around-the-walls), plus a room
   outline to plan your space.
-- **Scenery** — fill areas with grass, water, forest (with trees), concrete,
-  dirt or yard ballast; draw **roads with a dashed centre line**; and drop
-  building footprints — for artful, magazine-style plans.
+- **Scenery** — grass, **water with depth shading and sandy beaches**, dense
+  **forests**, benchwork/plywood, sand, concrete, dirt or yard ballast, with
+  **gradual, blended edges** (adjustable per shape); **roads in five styles**
+  (paved, highway, city, gravel, dirt) with proper lane markings; and building
+  footprints — for artful, magazine-style plans.
+- **Bridges** — wherever track crosses water a bridge is drawn automatically,
+  selectable as **truss or girder** (per water body or a scene-wide default).
 - **Close gaps** — bridge nearby open track ends with an exact flex piece in one
   click, to close a loop or passing siding.
 - **Built-in examples** — load a ready-made scenic oval, N-scale branch, or HO

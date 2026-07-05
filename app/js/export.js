@@ -2,8 +2,8 @@
 
 import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
-import { render, lighten, trackDims } from "./render.js";
-import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS, pathCenterline } from "./model.js";
+import { render, lighten, darken, trackDims, roadStyle, computeBridgeSpans, resampleByLength, textFont } from "./render.js";
+import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS, ROAD_STYLES, pathCenterline } from "./model.js";
 import { pointInPolygon } from "./hittest.js";
 
 // ---- Content bounds ----------------------------------------------------------
@@ -70,6 +70,25 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" ` +
     `viewBox="0 0 ${f(W)} ${f(H)}" font-family="Inter, system-ui, sans-serif">`
   );
+  // Defs: soft-blend filter + a radial depth gradient per water area.
+  const blend = scene.blendScenery !== false;
+  const defs = [];
+  // Always defined (the beach ring uses it even if area blending is off).
+  defs.push(`<filter id="blend" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>`);
+  for (const p of scene.pieces) if (p.kind === "area" && p.material === "water") {
+    const mat = MATERIALS.water;
+    let cx = 0, cy = 0, mr = 0;
+    for (const pt of p.points) { cx += pt.x - box.minx; cy += pt.y - box.miny; }
+    cx /= p.points.length; cy /= p.points.length;
+    for (const pt of p.points) mr = Math.max(mr, Math.hypot((pt.x - box.minx) - cx, (pt.y - box.miny) - cy));
+    defs.push(
+      `<radialGradient id="w-${p.id}" gradientUnits="userSpaceOnUse" cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(mr * 0.98)}">` +
+      `<stop offset="0" stop-color="${darken(mat.fill, 0.4)}" stop-opacity="0.62"/>` +
+      `<stop offset="0.55" stop-color="${darken(mat.fill, 0.26)}" stop-opacity="0.34"/>` +
+      `<stop offset="1" stop-color="${darken(mat.fill, 0.2)}" stop-opacity="0"/></radialGradient>`
+    );
+  }
+  if (defs.length) parts.push(`<defs>${defs.join("")}</defs>`);
   parts.push(`<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="${scene.background || "#f4f2ec"}"/>`);
 
   if (includeGrid) parts.push(gridSVG(scene, box));
@@ -102,18 +121,40 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
   for (const p of scene.pieces) if (p.kind === "area") {
     const mat = MATERIALS[p.material] || MATERIALS.grass;
     const d = p.points.map((pt, i) => `${i ? "L" : "M"}${off(pt)}`).join(" ") + " Z";
-    parts.push(`<path d="${d}" fill="${mat.fill}" stroke="${mat.edge}" stroke-width="1.5" stroke-linejoin="round"/>`);
-    if (p.material === "forest") parts.push(forestTuftsSVG(p, box));
+    const filterAttr = blend ? ` filter="url(#blend)"` : "";
+    const edge = blend ? "" : ` stroke="${mat.edge}" stroke-width="1.5" stroke-linejoin="round"`;
+    if (p.material === "water") {
+      // sandy beach ring, then water, then depth
+      let cx = 0, cy = 0, mr = 0;
+      for (const pt of p.points) { cx += pt.x; cy += pt.y; } cx /= p.points.length; cy /= p.points.length;
+      for (const pt of p.points) mr = Math.max(mr, Math.hypot(pt.x - cx, pt.y - cy));
+      const beachW = Math.max(10, Math.min(mr * 0.34, 220));
+      parts.push(`<path d="${d}" fill="none" stroke="${MATERIALS.sand.fill}" stroke-width="${fmt(beachW)}" stroke-linejoin="round" filter="url(#blend)"/>`);
+      parts.push(`<path d="${d}" fill="${mat.fill}"${filterAttr}/>`);
+      parts.push(`<path d="${d}" fill="url(#w-${p.id})"/>`);
+    } else {
+      parts.push(`<path d="${d}" fill="${mat.fill}"${filterAttr}${edge}/>`);
+      if (p.material === "forest") parts.push(forestTuftsSVG(p, box));
+    }
   }
 
-  // roads: kerb, asphalt, dashed centre line
+  // roads: kerb, surface, edge lines, centre markings (by style)
   for (const p of scene.pieces) if (p.kind === "road") {
+    const stl = roadStyle(p);
     const pts = pathCenterline(p.nodes);
-    parts.push(polyPath(pts, box, "#5c5f63", p.width + Math.max(2, p.width * 0.08), true));
-    parts.push(polyPath(pts, box, p.color || "#8f9296", p.width, true));
-    if (p.center) {
-      const d = pts.map((q, i) => `${i ? "L" : "M"}${fmt(q.x - box.minx)},${fmt(q.y - box.miny)}`).join(" ");
-      parts.push(`<path d="${d}" fill="none" stroke="#e8c33a" stroke-width="${fmt(Math.max(2, p.width * 0.06))}" stroke-dasharray="${fmt(p.width * 0.5)} ${fmt(p.width * 0.5)}" stroke-linecap="round"/>`);
+    parts.push(polyPath(pts, box, stl.kerb, p.width + Math.max(2, p.width * 0.08), true));
+    parts.push(polyPath(pts, box, stl.fill, p.width, true));
+    if (stl.edges) {
+      parts.push(offsetPath(pts, p.width * 0.4, box, "rgba(240,240,235,0.85)", Math.max(1, p.width * 0.045)));
+      parts.push(offsetPath(pts, -p.width * 0.4, box, "rgba(240,240,235,0.85)", Math.max(1, p.width * 0.045)));
+    }
+    const dcl = pts.map((q, i) => `${i ? "L" : "M"}${fmt(q.x - box.minx)},${fmt(q.y - box.miny)}`).join(" ");
+    if (stl.center === "dashed-yellow" || stl.center === "dashed-white") {
+      const col = stl.center === "dashed-yellow" ? "#e8c33a" : "rgba(240,240,235,0.9)";
+      parts.push(`<path d="${dcl}" fill="none" stroke="${col}" stroke-width="${fmt(Math.max(2, p.width * 0.05))}" stroke-dasharray="${fmt(p.width * 0.5)} ${fmt(p.width * 0.5)}" stroke-linecap="round"/>`);
+    } else if (stl.center === "double-yellow") {
+      parts.push(offsetPath(pts, p.width * 0.06, box, "#e8c33a", Math.max(1, p.width * 0.04)));
+      parts.push(offsetPath(pts, -p.width * 0.06, box, "#e8c33a", Math.max(1, p.width * 0.04)));
     }
   }
 
@@ -126,6 +167,13 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
       (p.name ? `<text x="${f(p.w / 2)}" y="${f(p.h / 2)}" font-size="${f(Math.min(p.h * 0.3, 60))}" fill="#ffffffdd" font-weight="600" text-anchor="middle" dominant-baseline="middle">${escapeXML(p.name)}</text>` : "") +
       `</g>`
     );
+  }
+
+  // bridge decks (under the track)
+  const bridges = computeBridgeSpans(scene);
+  for (const s of bridges) {
+    const d = trackDims(s.st);
+    parts.push(polyPath(s.points, box, "#4a4038", d.ballastToe * 1.12, false));
   }
 
   // track — three passes for continuity
@@ -151,13 +199,18 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
     parts.push(offsetPath(pts, -st.gauge / 2, box, st.rail, rw));
   }
 
-  // text
+  // bridge sides (truss / girder) over the track
+  for (const s of bridges) parts.push(bridgeSidesSVG(s, box));
+
+  // text — refined serif/sans with a soft light halo (no heavy outline)
   for (const p of scene.pieces) if (p.kind === "text") {
+    const family = p.font === "sans" ? "Inter, system-ui, sans-serif" : "Georgia, 'Times New Roman', serif";
+    const weight = p.bold ? 600 : 500;
     parts.push(
       `<g transform="translate(${off(p)}) rotate(${f(p.rot || 0)})">` +
-      `<text font-size="${f(p.size)}" fill="${p.color || "#20242b"}" font-weight="600" ` +
-      `dominant-baseline="middle" stroke="#ffffff" stroke-width="${f(p.size * 0.12)}" ` +
-      `paint-order="stroke">${escapeXML(p.text)}</text></g>`
+      `<text font-family="${family}" font-size="${f(p.size)}" fill="${p.color || "#20242b"}" font-weight="${weight}" ` +
+      `letter-spacing="${f(p.size * 0.015)}" dominant-baseline="middle" stroke="#ffffff" stroke-opacity="0.7" ` +
+      `stroke-width="${f(p.size * 0.05)}" paint-order="stroke">${escapeXML(p.text)}</text></g>`
     );
   }
 
@@ -183,6 +236,36 @@ function offsetPath(pts, off, box, color, width) {
     o.push({ x: pts[i].x + n.x * off, y: pts[i].y + n.y * off });
   }
   return polyPath(o, box, color, width, false);
+}
+
+function bridgeSidesSVG(s, box) {
+  const d = trackDims(s.st);
+  const half = d.ballastToe * 0.6;
+  const pts = s.points;
+  const out = [];
+  if (s.style === "girder") {
+    out.push(offsetPath(pts, half, box, "#767c84", Math.max(2, d.tieLen * 0.24)));
+    out.push(offsetPath(pts, -half, box, "#767c84", Math.max(2, d.tieLen * 0.24)));
+    out.push(offsetPath(pts, half + d.tieLen * 0.12, box, "#3f4348", Math.max(0.8, d.tieLen * 0.07)));
+    out.push(offsetPath(pts, -half - d.tieLen * 0.12, box, "#3f4348", Math.max(0.8, d.tieLen * 0.07)));
+    return out.join("");
+  }
+  const panel = Math.max(d.tieLen * 2.4, 24), depth = d.tieLen * 0.42;
+  const samples = resampleByLength(pts, panel);
+  const chordW = fmt(Math.max(1.1, d.tieLen * 0.09));
+  for (const side of [1, -1]) {
+    const inner = samples.map((q) => ({ x: q.x + q.nx * side * half, y: q.y + q.ny * side * half }));
+    const outer = samples.map((q) => ({ x: q.x + q.nx * side * (half + depth), y: q.y + q.ny * side * (half + depth) }));
+    out.push(polyPath(outer, box, "#6b7178", Math.max(1.1, d.tieLen * 0.09), true));
+    out.push(polyPath(inner, box, "#6b7178", Math.max(1.1, d.tieLen * 0.09), true));
+    const web = [];
+    for (let i = 0; i < samples.length; i++) {
+      web.push(`M${fmt(inner[i].x - box.minx)},${fmt(inner[i].y - box.miny)}L${fmt(outer[i].x - box.minx)},${fmt(outer[i].y - box.miny)}`);
+      if (i < samples.length - 1) web.push(`M${fmt(inner[i].x - box.minx)},${fmt(inner[i].y - box.miny)}L${fmt(outer[i + 1].x - box.minx)},${fmt(outer[i + 1].y - box.miny)}`);
+    }
+    out.push(`<path d="${web.join("")}" fill="none" stroke="#6b7178" stroke-width="${chordW}"/>`);
+  }
+  return out.join("");
 }
 
 function tiesSVG(piece, st, box) {
@@ -224,15 +307,16 @@ function gridSVG(scene, box) {
 function forestTuftsSVG(area, box) {
   let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
   for (const p of area.points) { minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); }
-  const step = 220, r = 26;
+  const step = 78, r = 30;
   const circles = [];
   for (let x = minx; x <= maxx; x += step) {
     for (let y = miny; y <= maxy; y += step) {
       const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; const jx = (h - Math.floor(h)) * 2 - 1;
       const h2 = Math.sin(x * 39.346 + y * 11.135) * 24634.6345; const jy = (h2 - Math.floor(h2)) * 2 - 1;
-      const wx = x + jx * step * 0.6, wy = y + jy * step * 0.6;
+      const wx = x + jx * step * 0.75, wy = y + jy * step * 0.75;
       if (!pointInPolygon({ x: wx, y: wy }, area.points)) continue;
-      circles.push(`<circle cx="${fmt(wx - box.minx)}" cy="${fmt(wy - box.miny)}" r="${r}" fill="${jx > 0 ? "#3f6a32" : "#59854a"}"/>`);
+      const col = jx > 0.2 ? "#37602c" : (jx < -0.2 ? "#639151" : "#4e7d40");
+      circles.push(`<circle cx="${fmt(wx - box.minx)}" cy="${fmt(wy - box.miny)}" r="${fmt(r * (0.8 + Math.abs(jy) * 0.5))}" fill="${col}"/>`);
     }
   }
   return circles.join("");

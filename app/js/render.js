@@ -6,7 +6,8 @@ import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
 import { worldSegments, flexCenterline, worldConnectors, pieceStyle, centerlinePolyline, pathCenterline } from "./model.js";
 import { getPart } from "./library.js";
-import { MATERIALS } from "./model.js";
+import { MATERIALS, ROAD_STYLES } from "./model.js";
+import { pointInPolygon } from "./hittest.js";
 
 const THEME = {
   paper: "#f4f2ec",
@@ -42,6 +43,13 @@ function hex2rgb(h) {
   if (h.length === 3) h = h.split("").map((c) => c + c).join("");
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }
+// rgba() from a hex or rgb() colour string.
+function rgba(color, alpha) {
+  let r, g, b;
+  if (color.startsWith("rgb")) { [r, g, b] = color.match(/\d+/g).map(Number); }
+  else { [r, g, b] = hex2rgb(color); }
+  return `rgba(${r},${g},${b},${alpha})`;
+}
 
 // Main entry. `view` bundles everything the frame needs.
 export function render(ctx, view) {
@@ -60,7 +68,11 @@ export function render(ctx, view) {
   for (const p of scene.pieces) if (p.kind === "road") drawRoad(ctx, cam, p, view);
   for (const p of scene.pieces) if (p.kind === "structure") drawStructure(ctx, cam, p, view);
 
+  // Bridges where track crosses water: deck under the track, structure over it.
+  const bridges = computeBridgeSpans(scene);
+  drawBridgeDecks(ctx, cam, bridges);
   drawTrackLayers(ctx, cam, scene.pieces, view);
+  drawBridgeSides(ctx, cam, bridges);
 
   for (const p of scene.pieces) if (p.kind === "text") drawText(ctx, cam, p, view);
 
@@ -199,24 +211,62 @@ function drawRoom(ctx, cam, r, view) {
 function drawArea(ctx, cam, a, view) {
   if (a.points.length < 3) return;
   const mat = MATERIALS[a.material] || MATERIALS.grass;
+  const blend = !view.scene || view.scene.blendScenery !== false;
+  const sp = a.points.map((p) => Cam.toScreen(cam, p));
+  let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity, cx = 0, cy = 0;
+  for (const s of sp) { minx = Math.min(minx, s.x); miny = Math.min(miny, s.y); maxx = Math.max(maxx, s.x); maxy = Math.max(maxy, s.y); cx += s.x; cy += s.y; }
+  cx /= sp.length; cy /= sp.length;
+  const path = () => { ctx.beginPath(); sp.forEach((s, i) => (i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y))); ctx.closePath(); };
+
+  let maxR = 0;
+  for (const s of sp) maxR = Math.max(maxR, Math.hypot(s.x - cx, s.y - cy));
+  // Per-shape blend amount (0..1) overrides the scene default for gradual edges.
+  const maxBlur = Math.min(28, Math.max(8, maxR * 0.24));
+  const frac = a.blend != null ? a.blend : (blend ? 0.5 : 0);
+  const blurPx = frac * maxBlur;
+
   ctx.save();
-  ctx.beginPath();
-  a.points.forEach((p, i) => { const s = Cam.toScreen(cam, p); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
-  ctx.closePath();
-  if (a.material === "water") {
-    // scale the gradient to the shape's screen bounds
-    let miny = Infinity, maxy = -Infinity;
-    for (const p of a.points) { const s = Cam.toScreen(cam, p); if (s.y < miny) miny = s.y; if (s.y > maxy) maxy = s.y; }
-    const g = ctx.createLinearGradient(0, miny, 0, maxy);
-    g.addColorStop(0, lighten(mat.fill, 0.18));
-    g.addColorStop(1, darken(mat.fill, 0.08));
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+
+  // Water: a sandy beach ring straddling the shore, drawn first so the water
+  // covers its inner half and a soft sand band remains against the land.
+  if (mat.deep) {
+    const beach = Math.max(5, Math.min(maxR * 0.18, 70));
+    ctx.filter = `blur(${Math.max(3, beach * 0.35)}px)`;
+    path(); ctx.strokeStyle = MATERIALS.sand ? MATERIALS.sand.fill : "#dccaa0";
+    ctx.lineWidth = beach; ctx.stroke();
+    ctx.filter = "none";
+  }
+
+  // Soft, blended edges: blur the base fill so neighbouring areas melt together
+  // instead of meeting at a hard line.
+  ctx.filter = blend ? `blur(${blurPx}px)` : "none";
+  if (mat.deep) {
+    const g = ctx.createLinearGradient(0, miny, 0, maxy || miny + 1);
+    g.addColorStop(0, lighten(mat.fill, 0.2));
+    g.addColorStop(1, darken(mat.fill, 0.06));
     ctx.fillStyle = g;
   } else {
     ctx.fillStyle = mat.fill;
   }
-  ctx.fill();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = mat.edge; ctx.lineJoin = "round"; ctx.stroke();
-  if (a.material === "forest") drawForestTufts(ctx, cam, a);
+  path(); ctx.fill();
+  ctx.filter = "none";
+
+  // Water depth: darken the interior so the centre reads as deeper water.
+  if (mat.deep) {
+    path(); ctx.save(); ctx.clip();
+    const rg = ctx.createRadialGradient(cx, cy, maxR * 0.06, cx, cy, maxR * 0.98);
+    rg.addColorStop(0, rgba(darken(mat.fill, 0.42), 0.66));
+    rg.addColorStop(0.5, rgba(darken(mat.fill, 0.26), 0.34));
+    rg.addColorStop(1, rgba(darken(mat.fill, 0.2), 0));
+    ctx.fillStyle = rg;
+    ctx.fillRect(minx - 4, miny - 4, (maxx - minx) + 8, (maxy - miny) + 8);
+    ctx.restore();
+  } else if (!blend) {
+    path(); ctx.lineWidth = 1.5; ctx.strokeStyle = mat.edge; ctx.stroke();
+  }
+
+  if (a.material === "forest") { path(); drawForestTufts(ctx, cam, a); }
   ctx.restore();
 }
 
@@ -225,15 +275,15 @@ function drawForestTufts(ctx, cam, a) {
   ctx.clip();
   let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
   for (const p of a.points) { minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); }
-  const step = 220; // mm between trees
-  const rPx = Math.max(2.5, 26 * cam.zoom);
+  const step = 78; // mm between trees — dense canopy
+  const rPx = Math.max(2.2, 30 * cam.zoom);
   for (let x = minx; x <= maxx; x += step) {
     for (let y = miny; y <= maxy; y += step) {
       const j = hashJitter(x, y);
-      const wx = x + j.x * step * 0.6, wy = y + j.y * step * 0.6;
+      const wx = x + j.x * step * 0.75, wy = y + j.y * step * 0.75;
       const s = Cam.toScreen(cam, { x: wx, y: wy });
-      ctx.beginPath(); ctx.arc(s.x, s.y, rPx, 0, Math.PI * 2);
-      ctx.fillStyle = j.x > 0 ? "#3f6a32" : "#59854a";
+      ctx.beginPath(); ctx.arc(s.x, s.y, rPx * (0.8 + Math.abs(j.y) * 0.5), 0, Math.PI * 2);
+      ctx.fillStyle = j.x > 0.2 ? "#37602c" : (j.x < -0.2 ? "#639151" : "#4e7d40");
       ctx.fill();
     }
   }
@@ -247,29 +297,172 @@ function hashJitter(x, y) {
   return { x: f * 2 - 1, y: f2 * 2 - 1 };
 }
 
+export function roadStyle(r) {
+  // Back-compat: older roads stored `color`/`center` instead of a style key.
+  if (r.style && ROAD_STYLES[r.style]) return ROAD_STYLES[r.style];
+  if (r.color || r.center != null) {
+    return { fill: r.color || "#8f9296", kerb: darken(r.color || "#8f9296", 0.32),
+             center: r.center === false ? "none" : "dashed-yellow", edges: false };
+  }
+  return ROAD_STYLES.paved;
+}
+
 function drawRoad(ctx, cam, r, view) {
   const pts = pathCenterline(r.nodes);
   if (pts.length < 2) return;
+  const style = roadStyle(r);
   const w = r.width * cam.zoom;
   ctx.save();
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  // dark shoulder / kerb
-  ctx.strokeStyle = darken(r.color || "#8f9296", 0.32);
-  ctx.lineWidth = w + Math.max(1.5, w * 0.08);
+  // kerb / shoulder
+  ctx.strokeStyle = style.kerb; ctx.lineWidth = w + Math.max(1.5, w * 0.08);
   strokePolyline(ctx, cam, pts);
-  // asphalt
-  ctx.strokeStyle = r.color || "#8f9296";
-  ctx.lineWidth = w;
+  // surface
+  ctx.strokeStyle = style.fill; ctx.lineWidth = w;
   strokePolyline(ctx, cam, pts);
-  // dashed centre line
-  if (r.center && w > 8) {
-    ctx.strokeStyle = "#e8c33a";
-    ctx.lineWidth = Math.max(1, w * 0.06);
+  // white edge lines (highway)
+  if (style.edges && w > 10) {
+    ctx.strokeStyle = "rgba(240,240,235,0.85)"; ctx.lineWidth = Math.max(1, w * 0.045);
+    strokeOffsetPolyline(ctx, cam, pts, r.width * 0.4);
+    strokeOffsetPolyline(ctx, cam, pts, -r.width * 0.4);
+  }
+  // centre-line markings
+  if (w > 8) drawRoadCenter(ctx, cam, pts, style.center, w, r.width);
+  ctx.restore();
+}
+
+function drawRoadCenter(ctx, cam, pts, kind, w, widthMm) {
+  if (!kind || kind === "none") return;
+  if (kind === "dashed-yellow" || kind === "dashed-white") {
+    ctx.strokeStyle = kind === "dashed-yellow" ? "#e8c33a" : "rgba(240,240,235,0.9)";
+    ctx.lineWidth = Math.max(1, w * 0.05);
     ctx.setLineDash([w * 0.5, w * 0.5]);
     strokePolyline(ctx, cam, pts);
     ctx.setLineDash([]);
+  } else if (kind === "double-yellow") {
+    ctx.strokeStyle = "#e8c33a"; ctx.lineWidth = Math.max(0.8, w * 0.04);
+    strokeOffsetPolyline(ctx, cam, pts, widthMm * 0.06);
+    strokeOffsetPolyline(ctx, cam, pts, -widthMm * 0.06);
+  }
+}
+
+// ---- Bridges (where track crosses water) ------------------------------------
+
+export function computeBridgeSpans(scene) {
+  const waters = scene.pieces.filter((p) => p.kind === "area" && p.material === "water");
+  if (!waters.length) return [];
+  const def = scene.bridgeStyle || "truss";
+  const spans = [];
+  for (const p of scene.pieces) {
+    if (p.kind !== "track" && p.kind !== "flex") continue;
+    const st = pieceStyle(p);
+    const pts = centerlinePolyline(p, 12);
+    let run = null, area = -1;
+    const flush = () => {
+      if (run && run.length >= 2) {
+        const style = waters[area].bridge || def;
+        if (style !== "none") spans.push({ points: extendSpan(run, trackDims(st).tieLen * 0.9), style, st });
+      }
+      run = null; area = -1;
+    };
+    for (const pt of pts) {
+      let wi = -1;
+      for (let i = 0; i < waters.length; i++) { if (pointInPolygon(pt, waters[i].points)) { wi = i; break; } }
+      if (wi >= 0) { if (run && wi === area) run.push(pt); else { flush(); run = [pt]; area = wi; } }
+      else flush();
+    }
+    flush();
+  }
+  return spans;
+}
+
+function extendSpan(pts, ext) {
+  if (pts.length < 2) return pts;
+  const t0 = G.norm(G.sub(pts[0], pts[1]));
+  const tN = G.norm(G.sub(pts[pts.length - 1], pts[pts.length - 2]));
+  return [{ x: pts[0].x + t0.x * ext, y: pts[0].y + t0.y * ext }, ...pts,
+    { x: pts[pts.length - 1].x + tN.x * ext, y: pts[pts.length - 1].y + tN.y * ext }];
+}
+
+function drawBridgeDecks(ctx, cam, spans) {
+  ctx.save();
+  ctx.lineCap = "butt"; ctx.lineJoin = "round";
+  for (const s of spans) {
+    const d = trackDims(s.st);
+    ctx.strokeStyle = "#4a4038";
+    ctx.lineWidth = Math.max(3, d.ballastToe * 1.12 * cam.zoom);
+    strokePolyline(ctx, cam, s.points);
   }
   ctx.restore();
+}
+
+function drawBridgeSides(ctx, cam, spans) {
+  ctx.save();
+  for (const s of spans) {
+    const d = trackDims(s.st);
+    const half = d.ballastToe * 0.6;
+    if (s.style === "girder") drawGirder(ctx, cam, s.points, half, d);
+    else drawTruss(ctx, cam, s.points, half, d);
+  }
+  ctx.restore();
+}
+
+function drawGirder(ctx, cam, pts, half, d) {
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = "#767c84"; ctx.lineWidth = Math.max(2, d.tieLen * 0.24 * cam.zoom);
+  strokeOffsetPolyline(ctx, cam, pts, half);
+  strokeOffsetPolyline(ctx, cam, pts, -half);
+  ctx.strokeStyle = "#3f4348"; ctx.lineWidth = Math.max(0.8, d.tieLen * 0.07 * cam.zoom);
+  strokeOffsetPolyline(ctx, cam, pts, half + d.tieLen * 0.12);
+  strokeOffsetPolyline(ctx, cam, pts, -half - d.tieLen * 0.12);
+}
+
+function drawTruss(ctx, cam, pts, half, d) {
+  const panel = Math.max(d.tieLen * 2.4, 24);
+  const depth = d.tieLen * 0.42;
+  const samples = resampleByLength(pts, panel);
+  if (samples.length < 2) return drawGirder(ctx, cam, pts, half, d);
+  ctx.strokeStyle = "#6b7178"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const side of [1, -1]) {
+    const inner = samples.map((s) => ({ x: s.x + s.nx * side * half, y: s.y + s.ny * side * half }));
+    const outer = samples.map((s) => ({ x: s.x + s.nx * side * (half + depth), y: s.y + s.ny * side * (half + depth) }));
+    ctx.lineWidth = Math.max(1.1, d.tieLen * 0.09 * cam.zoom);
+    strokePolyline(ctx, cam, outer);
+    strokePolyline(ctx, cam, inner);
+    ctx.lineWidth = Math.max(0.8, d.tieLen * 0.06 * cam.zoom);
+    ctx.beginPath();
+    for (let i = 0; i < samples.length; i++) {
+      const io = Cam.toScreen(cam, inner[i]), oo = Cam.toScreen(cam, outer[i]);
+      ctx.moveTo(io.x, io.y); ctx.lineTo(oo.x, oo.y);            // vertical post
+      if (i < samples.length - 1) {                              // diagonal web
+        const on = Cam.toScreen(cam, outer[i + 1]);
+        ctx.moveTo(io.x, io.y); ctx.lineTo(on.x, on.y);
+      }
+    }
+    ctx.stroke();
+  }
+}
+
+// Resample a polyline to even arc-length spacing, returning position + unit normal.
+export function resampleByLength(pts, spacing) {
+  const out = [];
+  if (pts.length < 2) return out;
+  const t0 = G.norm(G.sub(pts[1], pts[0]));
+  out.push({ x: pts[0].x, y: pts[0].y, nx: -t0.y, ny: t0.x });
+  let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const segLen = G.dist(a, b);
+    if (segLen < 1e-6) continue;
+    const t = { x: (b.x - a.x) / segLen, y: (b.y - a.y) / segLen };
+    let dpos = spacing - carry;
+    while (dpos <= segLen) { out.push({ x: a.x + t.x * dpos, y: a.y + t.y * dpos, nx: -t.y, ny: t.x }); dpos += spacing; }
+    carry = segLen - (dpos - spacing);
+  }
+  const n = pts.length;
+  const tL = G.norm(G.sub(pts[n - 1], pts[n - 2]));
+  out.push({ x: pts[n - 1].x, y: pts[n - 1].y, nx: -tL.y, ny: tL.x });
+  return out;
 }
 
 function drawStructure(ctx, cam, b, view) {
@@ -299,21 +492,29 @@ function drawStructure(ctx, cam, b, view) {
   ctx.restore();
 }
 
+export function textFont(t, px) {
+  const family = t.font === "sans" ? "'Inter', system-ui, sans-serif" : "Georgia, 'Times New Roman', 'Playfair Display', serif";
+  const weight = t.bold ? 600 : 500;
+  return `${weight} ${px}px ${family}`;
+}
+
 function drawText(ctx, cam, t, view) {
   ctx.save();
   const c = Cam.toScreen(cam, { x: t.x, y: t.y });
   ctx.translate(c.x, c.y);
   ctx.rotate((t.rot || 0) * G.DEG);
   const px = Math.max(9, t.size * cam.zoom);
-  ctx.font = `600 ${px}px 'Inter', system-ui, sans-serif`;
-  ctx.fillStyle = t.color || THEME.text;
+  ctx.font = textFont(t, px);
   ctx.textBaseline = "middle";
-  // subtle halo for legibility over track
-  ctx.lineWidth = Math.max(2, px * 0.16);
-  ctx.strokeStyle = "rgba(255,255,255,0.85)";
-  ctx.lineJoin = "round";
-  ctx.strokeText(t.text, 0, 0);
+  ctx.textAlign = t.align || "left";
+  if ("letterSpacing" in ctx) { try { ctx.letterSpacing = `${px * 0.015}px`; } catch (e) { /* older */ } }
+  // Soft light halo for legibility — no heavy outline.
+  ctx.shadowColor = "rgba(255,255,255,0.9)";
+  ctx.shadowBlur = Math.max(2, px * 0.16);
+  ctx.fillStyle = t.color || THEME.text;
   ctx.fillText(t.text, 0, 0);
+  ctx.fillText(t.text, 0, 0);
+  ctx.shadowBlur = 0;
   ctx.restore();
 }
 

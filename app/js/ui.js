@@ -2,7 +2,7 @@
 
 import { libraryData, getPart, scaleRatio, allScales } from "./library.js";
 import { formatLength, toMm, UNIT_LABELS, defaultGridMm, defaultMajorMm } from "./units.js";
-import { pieceLength, MATERIALS } from "./model.js";
+import { pieceLength, MATERIALS, ROAD_STYLES } from "./model.js";
 
 // ---- Library palette ---------------------------------------------------------
 
@@ -116,7 +116,12 @@ export function renderInspector(app) {
   }
   if (app.tool === "road") {
     titleEl.textContent = "Road";
-    body.appendChild(el(`<p class="hint">Click to route a road, double-click (or Enter) to finish. Roads render with a dashed centre line; adjust their width and colour after selecting them.</p>`));
+    const sel = document.createElement("select");
+    sel.innerHTML = Object.entries(ROAD_STYLES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
+    sel.value = app.roadStyle;
+    sel.onchange = () => app.setRoadStyle(sel.value);
+    body.appendChild(field("Road style", sel));
+    body.appendChild(el(`<p class="hint">Click to route a road, double-click (or Enter) to finish. Paved and highway roads get lane markings; gravel and dirt don't.</p>`));
     return;
   }
   if (app.tool === "table") {
@@ -192,6 +197,13 @@ function renderLayoutInspector(app, body) {
   body.appendChild(checkbox("Show grid", s.grid.show, (v) => { s.grid.show = v; app.requestRender(); }));
   body.appendChild(checkbox("Snap to grid (minor)", s.grid.snap, (v) => { s.grid.snap = v; }));
   body.appendChild(checkbox("Snap track ends together", s.connectorSnap, (v) => { s.connectorSnap = v; }));
+  body.appendChild(checkbox("Blend scenery edges", s.blendScenery !== false, (v) => { s.blendScenery = v; app.requestRender(); }));
+
+  const bridgeSel = document.createElement("select");
+  bridgeSel.innerHTML = `<option value="truss">Truss</option><option value="girder">Girder</option>`;
+  bridgeSel.value = s.bridgeStyle || "truss";
+  bridgeSel.onchange = () => { s.bridgeStyle = bridgeSel.value; app.requestRender(); };
+  body.appendChild(field("Default bridge (over water)", bridgeSel));
 
   // Stats
   const trackPieces = s.pieces.filter((p) => p.kind === "track" || p.kind === "flex");
@@ -222,7 +234,7 @@ function renderPieceInspector(app, body, p) {
       const part = getPart(p.partId);
       if (part) {
         body.appendChild(kv("SKU", part.sku));
-        if (part.radius_mm) body.appendChild(kv("Radius", formatLength(part.radius_mm, s.units, ratio)));
+        if (part.radius_mm) body.appendChild(kv("Radius", formatLength(part.radius_mm, radiusUnit(s.units), ratio)));
         if (part.angle_deg) body.appendChild(kv("Angle", `${part.angle_deg}°`));
       }
       body.appendChild(field("Rotation", rotationRow(app, p)));
@@ -251,6 +263,12 @@ function renderPieceInspector(app, body, p) {
   }
   if (p.kind === "text") {
     body.appendChild(field("Text", input(p.text, (v) => app.mutate(() => { p.text = v; }), "text")));
+    const fontSel = document.createElement("select");
+    fontSel.innerHTML = `<option value="serif">Serif (elegant)</option><option value="sans">Sans-serif</option>`;
+    fontSel.value = p.font || "serif";
+    fontSel.onchange = () => app.mutate(() => { p.font = fontSel.value; });
+    body.appendChild(field("Font", fontSel));
+    body.appendChild(checkbox("Bold", !!p.bold, (v) => app.mutate(() => { p.bold = v; })));
     body.appendChild(field(`Size (${unitShort(s.units)})`, input(String(displayGrid(p.size, s.units, ratio)), (v) => {
       const n = parseFloat(v); if (isFinite(n) && n > 0) app.mutate(() => { p.size = toMm(n, s.units, ratio); });
     }, "number")));
@@ -261,6 +279,18 @@ function renderPieceInspector(app, body, p) {
   }
   if (p.kind === "area") {
     body.appendChild(field("Material", materialSelect(p.material, (m) => app.mutate(() => { p.material = m; }))));
+    if (p.material === "water") {
+      const bsel = document.createElement("select");
+      bsel.innerHTML = [["", "Default (" + (s.bridgeStyle || "truss") + ")"], ["truss", "Truss"], ["girder", "Girder"], ["none", "None"]]
+        .map(([v, n]) => `<option value="${v}">${n}</option>`).join("");
+      bsel.value = p.bridge || "";
+      bsel.onchange = () => app.mutate(() => { if (bsel.value) p.bridge = bsel.value; else delete p.bridge; });
+      body.appendChild(field("Bridge where track crosses", bsel));
+    }
+    const defFrac = app.scene.blendScenery !== false ? 0.5 : 0;
+    body.appendChild(rangeField("Edge blend", p.blend != null ? p.blend : defFrac,
+      (v) => { p.blend = v; app.requestRender(); },
+      (v) => app.mutate(() => { p.blend = v; })));
     body.appendChild(kv("Corners", String(p.points.length)));
     body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
     return;
@@ -275,11 +305,14 @@ function renderPieceInspector(app, body, p) {
     return;
   }
   if (p.kind === "road") {
+    const sel = document.createElement("select");
+    sel.innerHTML = Object.entries(ROAD_STYLES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
+    sel.value = p.style || "paved";
+    sel.onchange = () => app.mutate(() => { p.style = sel.value; delete p.color; });
+    body.appendChild(field("Road style", sel));
     body.appendChild(field(`Width (${unitShort(s.units)})`, input(String(displayGrid(p.width, s.units, ratio)), (v) => {
       const n = parseFloat(v); if (isFinite(n) && n > 0) app.mutate(() => { p.width = toMm(n, s.units, ratio); });
     }, "number")));
-    body.appendChild(field("Colour", input(p.color || "#8f9296", (v) => app.mutate(() => { p.color = v; }), "color")));
-    body.appendChild(checkbox("Centre line", p.center !== false, (v) => app.mutate(() => { p.center = v; })));
     body.appendChild(el(`<p class="hint">Drag the road's nodes with the Select tool to reshape it.</p>`));
     body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
     return;
@@ -346,6 +379,21 @@ function button(label, onClick, cls = "btn-block") {
 function kv(k, v) {
   const d = document.createElement("div"); d.className = "kv";
   d.innerHTML = `<span>${k}</span><span>${v}</span>`; return d;
+}
+
+// Radius (and other track geometry) always reads in plain inches or plain mm.
+function radiusUnit(units) {
+  return (units === "mm" || units === "cm" || units === "m" || units === "scale-m") ? "mm" : "in";
+}
+
+function rangeField(label, value, onInput, onChange) {
+  const wrap = document.createElement("div"); wrap.className = "field";
+  const l = document.createElement("label"); l.textContent = label;
+  const r = document.createElement("input"); r.type = "range"; r.min = "0"; r.max = "1"; r.step = "0.05"; r.value = String(value);
+  r.style.width = "100%";
+  r.addEventListener("input", () => onInput(parseFloat(r.value)));
+  r.addEventListener("change", () => onChange(parseFloat(r.value)));
+  wrap.append(l, r); return wrap;
 }
 
 function unitShort(u) {

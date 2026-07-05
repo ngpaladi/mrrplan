@@ -246,6 +246,38 @@ def main():
             check("wye turnout has 3 connectors", geo["wy"] == 3, str(geo))
             check("library expanded (>=180 parts)", geo["parts"] >= 180, str(geo["parts"]))
 
+            # 18. Road styles
+            rs = page.evaluate("""() => { const a=window.app; a.newLayout(); a.roadStyle='highway'; a.setTool('road');
+                a.roadPathDown({x:0,y:0}); a.roadPathDown({x:600,y:0}); a.finishRoadPath();
+                const r=a.scene.pieces.find(p=>p.kind==='road'); return r?r.style:null; }""")
+            check("road style is applied", rs == "highway", str(rs))
+
+            # 19. Scenery: benchwork + sand materials offered
+            page.click('[data-tool="area"]'); page.wait_for_timeout(80)
+            mats = page.inner_text("#inspectorBody")
+            check("benchwork & sand scenery materials", "Benchwork" in mats and "Sand" in mats, mats[:60])
+            page.click('[data-tool="select"]')
+
+            # 20. Bridge + water depth + beach appear in the export where track crosses water
+            bx = page.evaluate("""() => { const a=window.app, lib=window.__lib; a.newLayout(); a.scene.units='mm';
+                a.scene.pieces.push({id:'w',kind:'area',material:'water',points:[{x:-200,y:-2000},{x:200,y:-2000},{x:200,y:2000},{x:-200,y:2000}]});
+                const s=lib.systems.find(x=>x.id==='kato-ho-unitrack').parts.find(y=>y.name.includes('Straight 246')).id;
+                a.selectPart(s); a.placeMove({x:-800,y:0}); a.placeDown({x:-800,y:0});
+                for(let i=0;i<6;i++) a.appendChain(s);
+                const svg=window.mrr.exportSVG(a.scene,{});
+                return { deck: svg.includes('#4a4038'), depth: svg.includes('radialGradient'), beach: svg.includes('dccaa0') }; }""")
+            check("bridge deck rendered over water", bx["deck"], str(bx))
+            check("water depth gradient in export", bx["depth"], str(bx))
+            check("sandy beach in export", bx["beach"], str(bx))
+
+            # 21. Radius always shown in inches (not feet-and-inches) under ft-in units
+            rad = page.evaluate("""() => { const a=window.app, lib=window.__lib; a.newLayout(); a.scene.units='ft-in';
+                const c=lib.systems.find(s=>s.id==='atlas-ho-code100').parts.find(x=>x.name.includes('Curve 18')).id;
+                a.scene.pieces.push({id:'c1',kind:'track',partId:c,x:0,y:0,rot:0,mirror:false});
+                a.selection=new Set(['c1']); a.renderInspector();
+                return document.getElementById('inspectorBody').innerText; }""")
+            check("radius shown in inches", "Radius" in rad and "″" in rad, rad[:120])
+
             # Final console-error sweep
             check("no console errors during the whole session", not console_errors, "; ".join(console_errors[:5]))
 

@@ -5,7 +5,7 @@ import * as Cam from "./camera.js";
 import { loadLibraries, getPart, scaleRatio } from "./library.js";
 import {
   newScene, makeTrack, makeFlex, makeTable, makeTablePoly, makeRoom, makeText, makeArea, makeStructure, makeRoad,
-  worldConnectors, freeConnectors, flexCenterline, findPiece, pieceLength, uid, MATERIALS,
+  worldConnectors, freeConnectors, flexCenterline, findPiece, pieceLength, uid, MATERIALS, ROAD_STYLES,
 } from "./model.js";
 import { render } from "./render.js";
 import { hitTest, hitBox, hitPiece } from "./hittest.js";
@@ -50,6 +50,7 @@ class App {
     this.tablePoints = [];
     this.roadNodes = [];
     this.areaMaterial = "grass";
+    this.roadStyle = "paved";
     this.rubber = null;
     this.measure = null;
     this.cursorWorld = { x: 0, y: 0 };
@@ -201,7 +202,7 @@ class App {
       case "table": return "Drag a rectangle · or click corners for any shape (double-click to finish)";
       case "room": return "Click corners · double-click to close";
       case "area": return `Scenery: ${(MATERIALS[this.areaMaterial] || {}).name || "Grass"} · click corners · double-click to fill`;
-      case "road": return "Click to route a road · double-click to finish";
+      case "road": return `Road (${(ROAD_STYLES[this.roadStyle] || {}).name || "Paved"}) · click to route · double-click to finish`;
       case "structure": return "Drag to place a building";
       case "text": return "Click to place a label";
       case "measure": return "Click two points to measure";
@@ -371,9 +372,18 @@ class App {
       this.requestRender(); return;
     }
     if (this.drag.mode === "move") {
-      const delta = G.sub(world, this.drag.start);
+      let delta = G.sub(world, this.drag.start);
       this.drag.moved = true;
       this.snapTarget = null;
+      // Grid-snap the move of a single polygon/area shape (benchwork, scenery,
+      // rooms, roads) so it stays aligned to the grid.
+      if (this.selection.size === 1 && this.scene.grid.snap) {
+        const only = findPiece(this.scene, [...this.selection][0]);
+        if (only && (only.points || only.nodes) && only.kind !== "flex") {
+          const g = this.scene.grid.spacingMm;
+          delta = { x: Math.round(delta.x / g) * g, y: Math.round(delta.y / g) * g };
+        }
+      }
       // Move all selected by delta first.
       for (const [id, pos] of this.drag.origins) {
         const p = findPiece(this.scene, id);
@@ -533,6 +543,7 @@ class App {
     this.areaPoints = []; this.setHint(this.defaultHint()); this.requestRender();
   }
   setAreaMaterial(m) { this.areaMaterial = m; this.setHint(this.defaultHint()); this.renderInspector(); }
+  setRoadStyle(s) { this.roadStyle = s; this.renderInspector(); }
 
   // ---- road tool -----------------------------------------------------------
   roadPathDown(world) { this.roadNodes.push(gridSnapPoint(world, this.scene.grid)); this.setHint(`Road: ${this.roadNodes.length} point(s) · double-click to finish`); this.requestRender(); }
@@ -540,7 +551,7 @@ class App {
     if (this.roadNodes.length >= 2) {
       const nodes = [...this.roadNodes];
       const width = Math.max(30, 7300 / scaleRatio(this.scene.scaleId));
-      const road = makeRoad(nodes, width);
+      const road = makeRoad(nodes, width, this.roadStyle);
       this.mutate(() => this.scene.pieces.push(road));
     }
     this.roadNodes = []; this.setHint(this.defaultHint()); this.requestRender();
