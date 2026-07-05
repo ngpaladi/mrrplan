@@ -1,0 +1,164 @@
+# Kato UNITRACK — N scale (1:160), code 80 rail, integrated roadbed
+# Geometry values are the manufacturer's nominal dimensions in millimetres.
+# This file is intentionally easy to extend: add a [[parts]] block and open a PR.
+
+[system]
+id = "kato-n-unitrack"
+brand = "Kato"
+system = "Unitrack"
+scale = "N"
+gauge_mm = 9.0
+code = 80
+roadbed = true          # has moulded ballast/roadbed
+ballast = "#7c7469"     # ballast colour used when drawing roadbed
+rail = "#3a3a3f"
+tie = "#4b4640"
+url = "https://www.katousa.com/"
+
+# ----- Straights -----
+[[parts]]
+sku = "20-000"
+name = 'Straight 248mm (9¾")'
+type = "straight"
+length_mm = 248.0
+
+[[parts]]
+sku = "20-010"
+name = "Straight 186mm"
+type = "straight"
+length_mm = 186.0
+
+[[parts]]
+sku = "20-020"
+name = "Straight 124mm"
+type = "straight"
+length_mm = 124.0
+
+[[parts]]
+sku = "20-030"
+name = "Straight 62mm"
+type = "straight"
+length_mm = 62.0
+
+[[parts]]
+sku = "20-040"
+name = "Straight 45.5mm / 33mm assortment (45.5)"
+type = "straight"
+length_mm = 45.5
+
+[[parts]]
+sku = "20-091"
+name = "Feeder Straight 62mm"
+type = "straight"
+length_mm = 62.0
+tags = ["feeder", "power"]
+
+# ----- Curves (45 degree unless noted) -----
+[[parts]]
+sku = "20-100"
+name = "Curve R282-45"
+type = "curve"
+radius_mm = 282.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "20-110"
+name = "Curve R315-45"
+type = "curve"
+radius_mm = 315.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "20-120"
+name = "Curve R249-45"
+type = "curve"
+radius_mm = 249.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "20-130"
+name = "Curve R348-45"
+type = "curve"
+radius_mm = 348.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "20-140"
+name = "Curve R381-30"
+type = "curve"
+radius_mm = 381.0
+angle_deg = 30.0
+
+[[parts]]
+sku = "20-101"
+name = "Curve R216-45"
+type = "curve"
+radius_mm = 216.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "20-102"
+name = "Curve R183-45"
+type = "curve"
+radius_mm = 183.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "20-103"
+name = "Curve R150-45"
+type = "curve"
+radius_mm = 150.0
+angle_deg = 45.0
+
+# ----- Turnouts -----
+# Straight route length (length_mm) plus a diverging curve (radius/angle).
+[[parts]]
+sku = "20-202"
+name = "Turnout #4 Left (R481)"
+type = "turnout"
+hand = "left"
+length_mm = 126.0
+radius_mm = 481.0
+angle_deg = 15.0
+
+[[parts]]
+sku = "20-203"
+name = "Turnout #4 Right (R481)"
+type = "turnout"
+hand = "right"
+length_mm = 126.0
+radius_mm = 481.0
+angle_deg = 15.0
+
+[[parts]]
+sku = "20-220"
+name = "Turnout #6 Left (R718)"
+type = "turnout"
+hand = "left"
+length_mm = 186.0
+radius_mm = 718.0
+angle_deg = 10.0
+
+[[parts]]
+sku = "20-221"
+name = "Turnout #6 Right (R718)"
+type = "turnout"
+hand = "right"
+length_mm = 186.0
+radius_mm = 718.0
+angle_deg = 10.0
+
+[[parts]]
+sku = "20-320"
+name = "Double Crossover Track"
+type = "crossing"
+length_mm = 124.0
+cross_angle_deg = 90.0
+
+# ----- 90 degree crossing -----
+[[parts]]
+sku = "20-320x"
+name = "Crossing 90 deg"
+type = "crossing"
+length_mm = 124.0
+cross_angle_deg = 90.0

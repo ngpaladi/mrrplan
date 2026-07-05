@@ -1,0 +1,79 @@
+# Micro Engineering — weathered flex track in every common rail height.
+# ME is famous for finely detailed flex; codes 40/55/70/83/100 cover Z..HO.
+# NOTE: one [system] per file, so the different codes share this file but the
+# renderer reads the per-part `code` override when present.
+[system]
+id = "micro-engineering-flex"
+brand = "Micro Engineering"
+system = "Flex Track"
+scale = "HO"
+gauge_mm = 16.5
+code = 83
+roadbed = false
+ballast = "#655f55"
+rail = "#3d3c38"
+tie = "#4d483f"
+url = "https://www.microengineering.com/"
+
+[[parts]]
+sku = "10-104"
+name = 'N Code 55 Flex 36" (weathered)'
+type = "flex"
+length_mm = 914.0
+scale = "N"
+gauge_mm = 9.0
+code = 55
+
+[[parts]]
+sku = "10-108"
+name = 'N Code 40 Flex 36" (weathered)'
+type = "flex"
+length_mm = 914.0
+scale = "N"
+gauge_mm = 9.0
+code = 40
+
+[[parts]]
+sku = "12-100"
+name = 'HO Code 100 Flex 36" (weathered)'
+type = "flex"
+length_mm = 914.0
+scale = "HO"
+gauge_mm = 16.5
+code = 100
+
+[[parts]]
+sku = "12-104"
+name = 'HO Code 83 Flex 36" (weathered)'
+type = "flex"
+length_mm = 914.0
+scale = "HO"
+gauge_mm = 16.5
+code = 83
+
+[[parts]]
+sku = "12-108"
+name = 'HO Code 70 Flex 36" (weathered)'
+type = "flex"
+length_mm = 914.0
+scale = "HO"
+gauge_mm = 16.5
+code = 70
+
+[[parts]]
+sku = "17-100"
+name = 'HOn3 Code 70 Flex 36" (narrow gauge)'
+type = "flex"
+length_mm = 914.0
+scale = "HO"
+gauge_mm = 10.5
+code = 70
+
+[[parts]]
+sku = "80-104"
+name = 'Z Code 40 Flex 36"'
+type = "flex"
+length_mm = 914.0
+scale = "Z"
+gauge_mm = 6.5
+code = 40

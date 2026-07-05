@@ -1,0 +1,101 @@
+# Kato UNITRACK — HO scale (1:87.1), code 83 rail, integrated roadbed
+[system]
+id = "kato-ho-unitrack"
+brand = "Kato"
+system = "Unitrack"
+scale = "HO"
+gauge_mm = 16.5
+code = 83
+roadbed = true
+ballast = "#7c7469"
+rail = "#3a3a3f"
+tie = "#4b4640"
+url = "https://www.katousa.com/"
+
+[[parts]]
+sku = "2-100"
+name = "Straight 246mm"
+type = "straight"
+length_mm = 246.0
+
+[[parts]]
+sku = "2-110"
+name = "Straight 123mm"
+type = "straight"
+length_mm = 123.0
+
+[[parts]]
+sku = "2-120"
+name = "Straight 62mm"
+type = "straight"
+length_mm = 62.0
+
+[[parts]]
+sku = "2-140"
+name = "Straight 369mm"
+type = "straight"
+length_mm = 369.0
+
+[[parts]]
+sku = "2-200"
+name = "Curve R550-45"
+type = "curve"
+radius_mm = 550.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "2-210"
+name = "Curve R610-45"
+type = "curve"
+radius_mm = 610.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "2-220"
+name = "Curve R730-45"
+type = "curve"
+radius_mm = 730.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "2-230"
+name = "Curve R490-45"
+type = "curve"
+radius_mm = 490.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "2-850"
+name = "Turnout #4 Left (R550)"
+type = "turnout"
+hand = "left"
+length_mm = 186.0
+radius_mm = 550.0
+angle_deg = 15.0
+
+[[parts]]
+sku = "2-851"
+name = "Turnout #4 Right (R550)"
+type = "turnout"
+hand = "right"
+length_mm = 186.0
+radius_mm = 550.0
+angle_deg = 15.0
+
+[[parts]]
+sku = "2-860"
+name = "Turnout #6 Left (R867)"
+type = "turnout"
+hand = "left"
+length_mm = 246.0
+radius_mm = 867.0
+angle_deg = 10.0
+
+[[parts]]
+sku = "2-861"
+name = "Turnout #6 Right (R867)"
+type = "turnout"
+hand = "right"
+length_mm = 246.0
+radius_mm = 867.0
+angle_deg = 10.0

@@ -1,0 +1,182 @@
+# 🚂 Model Railroad Planner
+
+A free, fast, **browser-based track planner** for model railroaders — in the
+spirit of [AnyRail](https://www.anyrail.com/) and
+[XTrkCad](https://sourceforge.net/projects/xtrkcad-fork/), but 100 % static and
+deployable to **GitHub Pages** with no server and no build tool required to run.
+
+Design a layout with real sectional and flex track from **Kato, Atlas, Peco,
+Walthers and Micro Engineering** across every popular scale (Z · N · TT · HO ·
+OO · S · O · G) and rail code (40 · 55 · 70 · 80 · 83 · 100 · 148 · 250), draw
+your benchwork and room, add scenery and buildings, and export a
+**print-quality SVG or PNG**.
+
+![screenshot](docs/screenshot.png)
+
+---
+
+## ✨ Features
+
+- **Real track libraries** — Kato Unitrack, Atlas Snap-Track / Custom-Line
+  (code 55/80/83/100), Peco Streamline, Walthers/Shinohara, Micro Engineering
+  flex, plus generic flex for every scale. Defined in easy-to-edit
+  [`libraries/*.toml`](libraries/) so more can be added in a pull request.
+- **Snapping** — track ends snap together automatically (position **and** angle),
+  so laid track is always geometrically connected. Ends glow green when they mate.
+- **Flex track** — draw smooth, freeform track with live length read-out; its
+  ends snap to open sectional-track ends.
+- **Grid snapping in any unit** — millimetres, centimetres, metres, inches,
+  feet-and-inches, or **prototype "scale" feet / metres** for the selected scale.
+- **Benchwork & rooms** — draw baseboards/tables and a room outline to plan your
+  space.
+- **Scenery** — fill areas with grass, water, forest, road, concrete, dirt or
+  yard ballast, and drop building footprints — for artful, magazine-style plans.
+- **Text labels**, a **measuring tool**, unlimited **undo/redo**, and
+  **autosave** to your browser.
+- **Save / open** projects as a portable `.mrrplan.json` file.
+- **Export** to crisp **vector SVG** (true-to-scale, dimensions in mm) or
+  **high-resolution PNG** (up to 6 px/mm for printing).
+- **Zero dependencies at runtime** — vanilla ES-module JavaScript + Canvas.
+  No npm, no framework, works offline.
+
+---
+
+## 🚀 Use it
+
+Open the deployed site (GitHub Pages) — or run it locally:
+
+```bash
+# 1. Build the track-library bundle from the TOML sources (needs Python 3.11+)
+python3 build_libraries.py
+
+# 2. Serve the app folder (any static server works)
+python3 -m http.server 8000 --directory app
+# then open http://localhost:8000
+```
+
+That's it — no Node, no bundler.
+
+### Keyboard & mouse
+
+| Action | How |
+| --- | --- |
+| Select / move | **V**, then click or drag |
+| Lay track | **B**, pick a part, click on the canvas |
+| Flex track | **F**, click points, double-click to finish |
+| Baseboard / room / scenery / building | **T** / **R** / **S** / **G**, then drag or click corners |
+| Text label | **X** |
+| Measure | **D**, click two points |
+| Rotate held/selected track | **R** or **[** / **]** (Shift reverses) |
+| Mirror | **M** |
+| Pan | drag with middle mouse, or hold **Space** and drag |
+| Zoom | scroll wheel, or the on-screen ± buttons |
+| Fit to view | **0** |
+| Undo / redo | **Ctrl-Z** / **Ctrl-Y** |
+| Duplicate / select-all / save | **Ctrl-D** / **Ctrl-A** / **Ctrl-S** |
+| Delete | **Del** |
+
+---
+
+## 🛤️ Adding track to the library (contributions welcome!)
+
+Each brand/system/scale lives in one TOML file under
+[`libraries/`](libraries/). Adding parts is just editing text — see
+[CONTRIBUTING.md](CONTRIBUTING.md) for the full schema. In short:
+
+```toml
+[system]
+id = "my-brand-n-code55"
+brand = "My Brand"
+system = "Fine Track"
+scale = "N"          # must exist in libraries/_scales.toml
+gauge_mm = 9.0
+code = 55
+roadbed = false
+
+[[parts]]
+sku = "MB-100"
+name = "Straight 100mm"
+type = "straight"        # straight | curve | turnout | crossing | flex
+length_mm = 100.0
+
+[[parts]]
+sku = "MB-220"
+name = "Curve R300-30"
+type = "curve"
+radius_mm = 300.0
+angle_deg = 30.0
+
+[[parts]]
+sku = "MB-6L"
+name = "Turnout #6 Left"
+type = "turnout"
+hand = "left"            # left | right
+length_mm = 168.0        # straight-route length
+radius_mm = 1067.0       # diverging-route radius
+angle_deg = 9.5          # diverging-route angle
+```
+
+Then run `python3 build_libraries.py` and reload. CI validates every part on
+each pull request.
+
+---
+
+## 🏗️ How it works
+
+```
+libraries/*.toml  ──build_libraries.py──▶  app/data/libraries.json
+                                                    │
+                        app/js/*.js (ES modules) ───┘  loads at runtime
+```
+
+- **Coordinates are real millimetres** of the model. A part definition is turned
+  into local geometry (connectors + line/arc segments) in `library.js`; instances
+  are placed with a position + rotation and rendered on a Canvas in `render.js`.
+- **Snapping** (`snap.js`) aligns a free connector of the moving piece to the
+  nearest free connector in the scene, matching both position and heading.
+- **Export** (`export.js`) re-emits the scene as vector SVG, or re-renders it
+  through the same Canvas pipeline at high DPI for PNG — so exports match what
+  you see.
+
+| File | Role |
+| --- | --- |
+| `app/js/geometry.js` | vectors, angles, transforms, arc/spline sampling |
+| `app/js/library.js` | load libraries, compute part geometry |
+| `app/js/model.js` | scene graph, world geometry, connections, scenery |
+| `app/js/snap.js` | grid + connector snapping |
+| `app/js/render.js` | Canvas renderer (ballast, ties, rails, scenery) |
+| `app/js/export.js` | SVG + PNG export |
+| `app/js/tools.js`* / `main.js` | tools, events, undo/redo, controller |
+| `app/js/ui.js` | library palette + context inspector |
+
+\* tool logic lives in `main.js`.
+
+---
+
+## ✅ Tests
+
+Usability tests drive the real UI in headless Chromium (Playwright):
+
+```bash
+pip install -r requirements-dev.txt
+python -m playwright install chromium
+python tests/e2e.py       # 15 end-to-end usability checks
+python tests/test_build.py # library compiler + bundle validation
+```
+
+GitHub Actions runs both on every push/PR and deploys to Pages on `main`
+(see [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
+
+### Enabling GitHub Pages
+
+In your repository: **Settings → Pages → Build and deployment → Source:
+GitHub Actions**. Push to `main` and the workflow builds the library bundle,
+runs the tests, and publishes `app/` to Pages.
+
+---
+
+## 📄 License
+
+MIT — see [LICENSE](LICENSE). Manufacturer names and part numbers are used for
+identification only and belong to their respective owners; always verify
+dimensions before buying.

@@ -1,0 +1,101 @@
+# Generic / brand-agnostic flex track for every supported scale.
+# Handy defaults so any scale is usable out of the box; edit freely.
+[system]
+id = "generic-flex"
+brand = "Generic"
+system = "Flex & Sectional"
+scale = "HO"
+gauge_mm = 16.5
+code = 83
+roadbed = false
+ballast = "#6b665c"
+rail = "#444440"
+tie = "#544f47"
+
+[[parts]]
+sku = "FLEX-Z"
+name = "Z Flex Track 220mm"
+type = "flex"
+length_mm = 220.0
+scale = "Z"
+gauge_mm = 6.5
+code = 40
+
+[[parts]]
+sku = "FLEX-N"
+name = "N Flex Track 914mm"
+type = "flex"
+length_mm = 914.0
+scale = "N"
+gauge_mm = 9.0
+code = 55
+
+[[parts]]
+sku = "FLEX-TT"
+name = "TT Flex Track 830mm"
+type = "flex"
+length_mm = 830.0
+scale = "TT"
+gauge_mm = 12.0
+code = 55
+
+[[parts]]
+sku = "FLEX-HO"
+name = "HO Flex Track 914mm"
+type = "flex"
+length_mm = 914.0
+scale = "HO"
+gauge_mm = 16.5
+code = 83
+
+[[parts]]
+sku = "FLEX-OO"
+name = "OO Flex Track 914mm"
+type = "flex"
+length_mm = 914.0
+scale = "OO"
+gauge_mm = 16.5
+code = 100
+
+[[parts]]
+sku = "FLEX-S"
+name = "S Flex Track 914mm"
+type = "flex"
+length_mm = 914.0
+scale = "S"
+gauge_mm = 22.42
+code = 100
+
+[[parts]]
+sku = "FLEX-O"
+name = "O Flex Track 914mm"
+type = "flex"
+length_mm = 914.0
+scale = "O"
+gauge_mm = 32.0
+code = 148
+
+[[parts]]
+sku = "FLEX-G"
+name = "G Flex Track 1200mm"
+type = "flex"
+length_mm = 1200.0
+scale = "G"
+gauge_mm = 45.0
+code = 250
+
+# A couple of universal HO sectional pieces for quick starts
+[[parts]]
+sku = "STR-HO-6"
+name = 'HO Straight 6"'
+type = "straight"
+length_mm = 152.4
+scale = "HO"
+
+[[parts]]
+sku = "CRV-HO-24"
+name = 'HO Curve 24" R, 30°'
+type = "curve"
+radius_mm = 609.6
+angle_deg = 30.0
+scale = "HO"

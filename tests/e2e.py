@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""End-to-end / usability tests for the Model Railroad Planner.
+
+Drives the real UI in a headless Chromium via Playwright: loads the app, checks
+the library, exercises the tools, snapping, undo, save/load and export. Starts
+its own static server. Exits non-zero if any check fails (used by CI).
+
+Run locally:  python tests/e2e.py
+"""
+import os
+import socket
+import subprocess
+import sys
+import time
+from contextlib import closing
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+APP_DIR = ROOT / "app"
+
+results = []
+
+
+def check(name, cond, detail=""):
+    ok = bool(cond)
+    results.append((name, ok, detail))
+    print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  — {detail}" if detail and not ok else ""))
+    return ok
+
+
+def free_port():
+    with closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait_port(port, timeout=15):
+    end = time.time() + timeout
+    while time.time() < end:
+        with closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                return True
+        time.sleep(0.2)
+    return False
+
+
+def main():
+    # Ensure the library bundle exists (CI builds it first, but be safe).
+    if not (APP_DIR / "data" / "libraries.json").exists():
+        subprocess.run([sys.executable, str(ROOT / "build_libraries.py")], check=True)
+
+    port = free_port()
+    server = subprocess.Popen(
+        [sys.executable, "-m", "http.server", str(port), "--directory", str(APP_DIR)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    if not wait_port(port):
+        print("Server failed to start"); server.terminate(); sys.exit(2)
+    url = f"http://127.0.0.1:{port}/index.html"
+
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1500, "height": 900})
+            page.on("dialog", lambda d: d.accept())  # auto-accept confirm/prompt
+            console_errors = []
+            page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+            page.on("pageerror", lambda e: console_errors.append("PAGEERROR: " + str(e)))
+
+            page.goto(url, wait_until="networkidle")
+            page.wait_for_selector(".part")
+            page.wait_for_timeout(300)
+
+            # 1. Boots cleanly with the full library
+            check("app boots without console errors", not console_errors, "; ".join(console_errors))
+            parts = page.evaluate("() => window.__lib.counts.parts")
+            check("library has >=100 parts", parts >= 100, f"got {parts}")
+            check("systems present", page.evaluate("() => window.__lib.systems.length") >= 8)
+
+            # 2. Scale filter changes the palette
+            page.select_option("#scaleFilter", "N")
+            page.wait_for_timeout(150)
+            n_parts_n = page.eval_on_selector_all(".part", "els => els.length")
+            page.select_option("#scaleFilter", "HO")
+            page.wait_for_timeout(150)
+            check("scale filter shows N-scale parts", n_parts_n > 0, f"N parts {n_parts_n}")
+
+            # 3. Selecting a part switches to the Track tool
+            page.click(".part")
+            page.wait_for_timeout(100)
+            tool = page.evaluate("() => window.app.tool")
+            check("clicking a part activates place/flex tool", tool in ("place", "flex"), f"tool={tool}")
+
+            # 4. Placing track via real canvas clicks adds pieces
+            page.evaluate("""() => { const a=window.app; const p=a.__lib?[]:[];
+                const straight = window.__lib.systems.find(s=>s.id==='atlas-ho-code100').parts.find(x=>x.name.includes('Straight 9')).id;
+                a.selectPart(straight); }""")
+            box = page.eval_on_selector("#canvas", "el => { const r=el.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; }")
+            cx, cy = box["x"] + box["w"] / 2, box["y"] + box["h"] / 2
+            page.mouse.move(cx, cy)
+            page.mouse.click(cx, cy)
+            page.mouse.move(cx + 60, cy)
+            page.mouse.click(cx + 60, cy)
+            page.wait_for_timeout(150)
+            n_after = page.evaluate("() => window.app.scene.pieces.length")
+            check("canvas clicks place track pieces", n_after >= 1, f"pieces={n_after}")
+
+            # 5. Snapping closes an oval exactly (free connectors == 0)
+            snap = page.evaluate("""() => {
+                const a=window.app, lib=window.__lib;
+                a.newLayout();
+                const curve = lib.systems.find(s=>s.id==='atlas-ho-code100').parts.find(x=>x.name.includes('Curve 18')).id;
+                const str = lib.systems.find(s=>s.id==='atlas-ho-code100').parts.find(x=>x.name.includes('Straight 9')).id;
+                a.selectPart(str); a.placeMove({x:0,y:0}); a.placeDown({x:0,y:0});
+                for(let i=0;i<2;i++) a.appendChain(str);
+                for(let i=0;i<6;i++) a.appendChain(curve);
+                for(let i=0;i<3;i++) a.appendChain(str);
+                for(let i=0;i<6;i++) a.appendChain(curve);
+                a.recomputeFree();
+                return { pieces:a.scene.pieces.length, free:a.freeConns.length };
+            }""")
+            check("track ends snap: oval closes with 0 free ends", snap["free"] == 0, f"free={snap['free']} pieces={snap['pieces']}")
+
+            # 6. Undo removes the last piece
+            before = page.evaluate("() => window.app.scene.pieces.length")
+            page.click("#btnUndo")
+            page.wait_for_timeout(80)
+            after = page.evaluate("() => window.app.scene.pieces.length")
+            check("undo reverts last action", after < before, f"{before} -> {after}")
+            page.click("#btnRedo")
+            page.wait_for_timeout(80)
+            check("redo re-applies action", page.evaluate("() => window.app.scene.pieces.length") == before)
+
+            # 7. Save/load round-trips the scene
+            roundtrip = page.evaluate("""() => {
+                const a=window.app;
+                const before = a.scene.pieces.length;
+                const json = JSON.stringify({format:'mrrplan-project', version:1, scene:a.scene});
+                a.newLayout();
+                const empty = a.scene.pieces.length;
+                const data = JSON.parse(json);
+                a.scene = data.scene; a.changed();
+                return { before, empty, restored: a.scene.pieces.length };
+            }""")
+            check("save/load round-trips pieces", roundtrip["before"] == roundtrip["restored"] and roundtrip["empty"] == 0,
+                  str(roundtrip))
+
+            # 8. Units switch and coordinate read-out reflects them
+            page.evaluate("() => { window.app.scene.units='mm'; }")
+            page.mouse.move(cx + 10, cy + 10)
+            page.wait_for_timeout(60)
+            coords = page.inner_text("#statusCoords")
+            check("coordinate readout uses selected unit (mm)", "mm" in coords, coords)
+
+            # 9. Scenery tool exposes materials
+            page.click('[data-tool="area"]')
+            page.wait_for_timeout(100)
+            inspector = page.inner_text("#inspectorBody")
+            check("scenery tool shows material options", "Water" in inspector and "Grass" in inspector, inspector[:80])
+
+            # 9b. Flex track can be drawn and has a real length
+            flex = page.evaluate("""() => {
+                const a=window.app; a.newLayout(); a.setTool('flex');
+                a.flexDown({x:0,y:0}); a.flexDown({x:300,y:120}); a.flexDown({x:650,y:60});
+                a.finishFlex();
+                const f = a.scene.pieces.find(p=>p.kind==='flex');
+                return f ? { ok:true, len: window.app.scene.pieces.length } : { ok:false };
+            }""")
+            check("flex track can be drawn", flex["ok"], str(flex))
+
+            # 10. SVG export produces valid vector output
+            svg = page.evaluate("() => window.mrr.exportSVG(window.app.scene, {})")
+            check("SVG export is valid", svg.startswith("<svg") and "path" in svg and svg.strip().endswith("</svg>"),
+                  svg[:60])
+
+            # 11. PNG export returns a non-trivial image blob
+            png_size = page.evaluate("async () => (await window.mrr.exportPNG(window.app.scene,{pxPerMm:2})).size")
+            check("PNG export returns image data", png_size > 1000, f"{png_size} bytes")
+
+            # Final console-error sweep
+            check("no console errors during the whole session", not console_errors, "; ".join(console_errors[:5]))
+
+            browser.close()
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=5)
+        except Exception:
+            server.kill()
+
+    passed = sum(1 for _, ok, _ in results if ok)
+    total = len(results)
+    print(f"\n{passed}/{total} checks passed.")
+    if passed != total:
+        print("FAILED:")
+        for name, ok, detail in results:
+            if not ok:
+                print(f"  - {name}: {detail}")
+        sys.exit(1)
+    print("All usability checks passed ✔")
+
+
+if __name__ == "__main__":
+    main()

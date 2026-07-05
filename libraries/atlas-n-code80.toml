@@ -1,0 +1,102 @@
+# Atlas — N scale (1:160), code 80 rail, sectional "Snap-Track" + turnouts
+[system]
+id = "atlas-n-code80"
+brand = "Atlas"
+system = "Snap-Track"
+scale = "N"
+gauge_mm = 9.0
+code = 80
+roadbed = false
+ballast = "#6f6a60"
+rail = "#4a4a4f"
+tie = "#5a544c"
+url = "https://shop.atlasrr.com/"
+
+[[parts]]
+sku = "2500"
+name = 'Straight 5"'
+type = "straight"
+length_mm = 127.0
+
+[[parts]]
+sku = "2501"
+name = 'Straight 2.5"'
+type = "straight"
+length_mm = 63.5
+
+[[parts]]
+sku = "2502"
+name = 'Straight 1.25"'
+type = "straight"
+length_mm = 31.75
+
+[[parts]]
+sku = "2510"
+name = 'Curve 9.75" R, 30°'
+type = "curve"
+radius_mm = 247.65
+angle_deg = 30.0
+
+[[parts]]
+sku = "2520"
+name = 'Curve 11" R, 30°'
+type = "curve"
+radius_mm = 279.4
+angle_deg = 30.0
+
+[[parts]]
+sku = "2530"
+name = 'Curve 19" R, 30°'
+type = "curve"
+radius_mm = 482.6
+angle_deg = 30.0
+
+[[parts]]
+sku = "2700"
+name = "Snap-Switch Left (19\" R)"
+type = "turnout"
+hand = "left"
+length_mm = 127.0
+radius_mm = 482.6
+angle_deg = 30.0
+
+[[parts]]
+sku = "2701"
+name = "Snap-Switch Right (19\" R)"
+type = "turnout"
+hand = "right"
+length_mm = 127.0
+radius_mm = 482.6
+angle_deg = 30.0
+
+[[parts]]
+sku = "2703"
+name = "Custom-Line #6 Left"
+type = "turnout"
+hand = "left"
+length_mm = 128.0
+radius_mm = 762.0
+angle_deg = 9.5
+
+[[parts]]
+sku = "2704"
+name = "Custom-Line #6 Right"
+type = "turnout"
+hand = "right"
+length_mm = 128.0
+radius_mm = 762.0
+angle_deg = 9.5
+
+[[parts]]
+sku = "2715"
+name = "Crossing 90°"
+type = "crossing"
+length_mm = 63.5
+cross_angle_deg = 90.0
+
+[[parts]]
+sku = "2716"
+name = "Crossing 45°"
+type = "crossing"
+length_mm = 90.0
+cross_angle_deg = 45.0

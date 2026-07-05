@@ -1,0 +1,2 @@
+# Development / CI dependencies (the app itself needs none — it is static).
+playwright==1.60.0

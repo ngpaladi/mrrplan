@@ -1,0 +1,201 @@
+// export.js — vector SVG export and high-resolution PNG export.
+
+import * as G from "./geometry.js";
+import * as Cam from "./camera.js";
+import { render, lighten } from "./render.js";
+import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS } from "./model.js";
+
+// ---- Content bounds ----------------------------------------------------------
+
+export function contentBBox(scene, padMm = 60) {
+  let b = { minx: Infinity, miny: Infinity, maxx: -Infinity, maxy: -Infinity };
+  const grow = (x, y) => {
+    if (x < b.minx) b.minx = x; if (y < b.miny) b.miny = y;
+    if (x > b.maxx) b.maxx = x; if (y > b.maxy) b.maxy = y;
+  };
+  for (const p of scene.pieces) {
+    if (p.kind === "track" || p.kind === "flex") {
+      const w = pieceStyle(p).gauge * 1.4;
+      for (const pt of centerlinePolyline(p, 10)) { grow(pt.x - w, pt.y - w); grow(pt.x + w, pt.y + w); }
+    } else if (p.kind === "table") {
+      const corners = [{ x: 0, y: 0 }, { x: p.w, y: 0 }, { x: p.w, y: p.h }, { x: 0, y: p.h }];
+      for (const c of corners) { const wc = G.applyTransform(c, { x: p.x, y: p.y, rot: p.rot }); grow(wc.x, wc.y); }
+    } else if (p.kind === "structure") {
+      const corners = [{ x: 0, y: 0 }, { x: p.w, y: 0 }, { x: p.w, y: p.h }, { x: 0, y: p.h }];
+      for (const c of corners) { const wc = G.applyTransform(c, { x: p.x, y: p.y, rot: p.rot }); grow(wc.x, wc.y); }
+    } else if (p.kind === "room" || p.kind === "area") {
+      for (const pt of p.points) grow(pt.x, pt.y);
+    } else if (p.kind === "text") {
+      grow(p.x - p.size, p.y - p.size); grow(p.x + p.size * p.text.length * 0.6, p.y + p.size);
+    }
+  }
+  if (!isFinite(b.minx)) b = { minx: 0, miny: 0, maxx: 1000, maxy: 800 };
+  return { minx: b.minx - padMm, miny: b.miny - padMm, maxx: b.maxx + padMm, maxy: b.maxy + padMm };
+}
+
+// ---- PNG (reuses the live renderer for pixel-perfect parity) -----------------
+
+export async function exportPNG(scene, { pxPerMm = 3, maxPx = 8000, transparent = false } = {}) {
+  const box = contentBBox(scene);
+  let w = Math.ceil((box.maxx - box.minx) * pxPerMm);
+  let h = Math.ceil((box.maxy - box.miny) * pxPerMm);
+  const scaleDown = Math.min(1, maxPx / Math.max(w, h));
+  w = Math.max(1, Math.floor(w * scaleDown));
+  h = Math.max(1, Math.floor(h * scaleDown));
+  const zoom = (w / (box.maxx - box.minx));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const cam = { x: box.minx, y: box.miny, zoom };
+  const bg = transparent ? "rgba(0,0,0,0)" : (scene.background || "#f4f2ec");
+  render(ctx, { cam, scene: { ...scene, background: bg, grid: { ...scene.grid, show: false } }, w, h, ui: {} });
+  return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+}
+
+// ---- SVG (true vector, dimensions in mm) ------------------------------------
+
+export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
+  const box = contentBBox(scene);
+  const W = box.maxx - box.minx, H = box.maxy - box.miny;
+  const f = (n) => (Math.round(n * 100) / 100);
+  const off = (p) => `${f(p.x - box.minx)},${f(p.y - box.miny)}`;
+  const parts = [];
+  parts.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" ` +
+    `viewBox="0 0 ${f(W)} ${f(H)}" font-family="Inter, system-ui, sans-serif">`
+  );
+  parts.push(`<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="${scene.background || "#f4f2ec"}"/>`);
+
+  if (includeGrid) parts.push(gridSVG(scene, box));
+
+  // rooms (walls) first, then table surfaces — same paint order as the canvas.
+  for (const p of scene.pieces) if (p.kind === "room") {
+    const d = p.points.map((pt, i) => `${i ? "L" : "M"}${off(pt)}`).join(" ") + (p.closed ? " Z" : "");
+    parts.push(`<path d="${d}" fill="rgba(120,130,150,0.06)" stroke="#8a90a0" stroke-width="5" stroke-linejoin="round"/>`);
+  }
+  for (const p of scene.pieces) if (p.kind === "table") {
+    const t = { x: p.x, y: p.y, rot: p.rot };
+    const c = G.applyTransform({ x: 0, y: 0 }, t);
+    parts.push(
+      `<g transform="translate(${off(c)}) rotate(${f(p.rot || 0)})">` +
+      `<rect x="0" y="0" width="${f(p.w)}" height="${f(p.h)}" rx="8" fill="#ecdcc0" stroke="#b79b6e" stroke-width="2"/>` +
+      (p.name ? `<text x="10" y="26" font-size="22" fill="#6a552f" font-weight="600">${escapeXML(p.name)}</text>` : "") +
+      `</g>`
+    );
+  }
+
+  // scenery areas on top of the baseboard
+  for (const p of scene.pieces) if (p.kind === "area") {
+    const mat = MATERIALS[p.material] || MATERIALS.grass;
+    const d = p.points.map((pt, i) => `${i ? "L" : "M"}${off(pt)}`).join(" ") + " Z";
+    parts.push(`<path d="${d}" fill="${mat.fill}" stroke="${mat.edge}" stroke-width="1.5" stroke-linejoin="round"/>`);
+  }
+
+  // buildings
+  for (const p of scene.pieces) if (p.kind === "structure") {
+    const c = G.applyTransform({ x: 0, y: 0 }, { x: p.x, y: p.y, rot: p.rot });
+    parts.push(
+      `<g transform="translate(${off(c)}) rotate(${f(p.rot || 0)})">` +
+      `<rect x="0" y="0" width="${f(p.w)}" height="${f(p.h)}" rx="4" fill="${p.color || "#b5563f"}" stroke="#00000033" stroke-width="1"/>` +
+      (p.name ? `<text x="${f(p.w / 2)}" y="${f(p.h / 2)}" font-size="${f(Math.min(p.h * 0.3, 60))}" fill="#ffffffdd" font-weight="600" text-anchor="middle" dominant-baseline="middle">${escapeXML(p.name)}</text>` : "") +
+      `</g>`
+    );
+  }
+
+  // track — three passes for continuity
+  const tp = scene.pieces.filter((p) => p.kind === "track" || p.kind === "flex");
+  // ballast
+  for (const p of tp) {
+    const st = pieceStyle(p);
+    const pts = centerlinePolyline(p, 3);
+    parts.push(polyPath(pts, box, lighten(st.ballast, 0.18), st.gauge * (st.roadbed ? 2.6 : 2.0), true));
+    parts.push(polyPath(pts, box, st.ballast, st.gauge * (st.roadbed ? 2.0 : 1.55), true));
+  }
+  // ties
+  for (const p of tp) {
+    const st = pieceStyle(p);
+    parts.push(tiesSVG(p, st, box));
+  }
+  // rails
+  for (const p of tp) {
+    const st = pieceStyle(p);
+    const pts = centerlinePolyline(p, 3);
+    const rw = Math.max(0.4, (st.code / 1000) * 25.4 * 0.9);
+    parts.push(offsetPath(pts, st.gauge / 2, box, st.rail, rw));
+    parts.push(offsetPath(pts, -st.gauge / 2, box, st.rail, rw));
+  }
+
+  // text
+  for (const p of scene.pieces) if (p.kind === "text") {
+    parts.push(
+      `<g transform="translate(${off(p)}) rotate(${f(p.rot || 0)})">` +
+      `<text font-size="${f(p.size)}" fill="${p.color || "#20242b"}" font-weight="600" ` +
+      `dominant-baseline="middle" stroke="#ffffff" stroke-width="${f(p.size * 0.12)}" ` +
+      `paint-order="stroke">${escapeXML(p.text)}</text></g>`
+    );
+  }
+
+  if (title) parts.push(`<title>${escapeXML(title)}</title>`);
+  parts.push("</svg>");
+  return parts.join("\n");
+}
+
+function polyPath(pts, box, color, width, round) {
+  if (pts.length < 2) return "";
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${fmt(p.x - box.minx)},${fmt(p.y - box.miny)}`).join(" ");
+  const cap = round ? `stroke-linecap="round" stroke-linejoin="round"` : "";
+  return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${fmt(width)}" ${cap}/>`;
+}
+
+function offsetPath(pts, off, box, color, width) {
+  if (pts.length < 2) return "";
+  const o = [];
+  for (let i = 0; i < pts.length; i++) {
+    const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)];
+    const d = G.norm(G.sub(next, prev));
+    const n = { x: -d.y, y: d.x };
+    o.push({ x: pts[i].x + n.x * off, y: pts[i].y + n.y * off });
+  }
+  return polyPath(o, box, color, width, false);
+}
+
+function tiesSVG(piece, st, box) {
+  const pts = centerlinePolyline(piece, 3);
+  if (pts.length < 2) return "";
+  const spacing = Math.max(st.gauge * 0.45, 4);
+  const half = st.gauge * 0.75;
+  const width = st.gauge * 0.34;
+  const lines = [];
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const L = G.dist(a, b); if (L < 1e-3) continue;
+    const d = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+    const n = { x: -d.y, y: d.x };
+    let t = acc;
+    while (t < L) {
+      const cx = a.x + d.x * t, cy = a.y + d.y * t;
+      lines.push(`M${fmt(cx + n.x * half - box.minx)},${fmt(cy + n.y * half - box.miny)}L${fmt(cx - n.x * half - box.minx)},${fmt(cy - n.y * half - box.miny)}`);
+      t += spacing;
+    }
+    acc = t - L;
+  }
+  return `<path d="${lines.join("")}" stroke="${st.tie}" stroke-width="${fmt(width)}" fill="none"/>`;
+}
+
+function gridSVG(scene, box) {
+  const s = scene.grid.spacingMm; if (!s) return "";
+  const W = box.maxx - box.minx, H = box.maxy - box.miny;
+  const lines = [];
+  const x0 = Math.ceil(box.minx / s) * s;
+  for (let x = x0; x <= box.maxx; x += s) lines.push(`M${fmt(x - box.minx)},0L${fmt(x - box.minx)},${fmt(H)}`);
+  const y0 = Math.ceil(box.miny / s) * s;
+  for (let y = y0; y <= box.maxy; y += s) lines.push(`M0,${fmt(y - box.miny)}L${fmt(W)},${fmt(y - box.miny)}`);
+  return `<path d="${lines.join("")}" stroke="#e2ddd0" stroke-width="0.5" fill="none"/>`;
+}
+
+function fmt(n) { return Math.round(n * 100) / 100; }
+function escapeXML(s) {
+  return String(s).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" }[c]));
+}

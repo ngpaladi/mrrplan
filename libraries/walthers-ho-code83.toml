@@ -1,0 +1,123 @@
+# Walthers Track (formerly Shinohara) — HO (1:87.1), code 83, flex + turnouts
+[system]
+id = "walthers-ho-code83"
+brand = "Walthers"
+system = "Walthers Track"
+scale = "HO"
+gauge_mm = 16.5
+code = 83
+roadbed = false
+ballast = "#6e685e"
+rail = "#45443f"
+tie = "#57524a"
+url = "https://www.walthers.com/"
+
+[[parts]]
+sku = "948-83000"
+name = 'Nickel Silver Flex Track 36"'
+type = "flex"
+length_mm = 914.4
+
+[[parts]]
+sku = "948-83010"
+name = "Turnout #4 Left"
+type = "turnout"
+hand = "left"
+length_mm = 165.0
+radius_mm = 559.0
+angle_deg = 14.0
+
+[[parts]]
+sku = "948-83011"
+name = "Turnout #4 Right"
+type = "turnout"
+hand = "right"
+length_mm = 165.0
+radius_mm = 559.0
+angle_deg = 14.0
+
+[[parts]]
+sku = "948-83014"
+name = "Turnout #5 Left"
+type = "turnout"
+hand = "left"
+length_mm = 197.0
+radius_mm = 762.0
+angle_deg = 11.3
+
+[[parts]]
+sku = "948-83015"
+name = "Turnout #5 Right"
+type = "turnout"
+hand = "right"
+length_mm = 197.0
+radius_mm = 762.0
+angle_deg = 11.3
+
+[[parts]]
+sku = "948-83018"
+name = "Turnout #6 Left"
+type = "turnout"
+hand = "left"
+length_mm = 231.0
+radius_mm = 1067.0
+angle_deg = 9.5
+
+[[parts]]
+sku = "948-83019"
+name = "Turnout #6 Right"
+type = "turnout"
+hand = "right"
+length_mm = 231.0
+radius_mm = 1067.0
+angle_deg = 9.5
+
+[[parts]]
+sku = "948-83022"
+name = "Turnout #8 Left"
+type = "turnout"
+hand = "left"
+length_mm = 297.0
+radius_mm = 1854.0
+angle_deg = 7.1
+
+[[parts]]
+sku = "948-83023"
+name = "Turnout #8 Right"
+type = "turnout"
+hand = "right"
+length_mm = 297.0
+radius_mm = 1854.0
+angle_deg = 7.1
+
+[[parts]]
+sku = "948-83061"
+name = "Curved Turnout Left (24\"/28\")"
+type = "turnout"
+hand = "left"
+length_mm = 305.0
+radius_mm = 610.0
+angle_deg = 28.0
+
+[[parts]]
+sku = "948-83062"
+name = "Curved Turnout Right (24\"/28\")"
+type = "turnout"
+hand = "right"
+length_mm = 305.0
+radius_mm = 610.0
+angle_deg = 28.0
+
+[[parts]]
+sku = "948-83080"
+name = "Crossing 90°"
+type = "crossing"
+length_mm = 100.0
+cross_angle_deg = 90.0
+
+[[parts]]
+sku = "948-83070"
+name = "Crossing 19°"
+type = "crossing"
+length_mm = 175.0
+cross_angle_deg = 19.0

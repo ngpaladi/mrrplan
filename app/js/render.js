@@ -1,0 +1,583 @@
+// render.js — Canvas2D renderer. Draws grid, tables, rooms, track (ballast +
+// ties + rails), text, selection, snapping hints. Tuned for a clean,
+// print-quality look at any zoom.
+
+import * as G from "./geometry.js";
+import * as Cam from "./camera.js";
+import { worldSegments, flexCenterline, worldConnectors, pieceStyle, centerlinePolyline } from "./model.js";
+import { getPart } from "./library.js";
+import { MATERIALS } from "./model.js";
+
+const THEME = {
+  paper: "#f4f2ec",
+  gridMinor: "#e2ddd0",
+  gridMajor: "#cfc7b4",
+  gridAxis: "#b7ad96",
+  accent: "#2f7dd1",
+  accentSoft: "rgba(47,125,209,0.22)",
+  free: "#d9822b",
+  snapGood: "#2fa24a",
+  tableFill: "#e7d8bf",
+  tableEdge: "#b79b6e",
+  tableTop: "#f1e7d3",
+  roomFill: "rgba(120,130,150,0.06)",
+  roomWall: "#8a90a0",
+  text: "#20242b",
+  shadow: "rgba(40,35,25,0.18)",
+};
+
+export function themeColor(k) { return THEME[k]; }
+
+export function lighten(hex, amt) { return mix(hex, "#ffffff", amt); }
+export function darken(hex, amt) { return mix(hex, "#000000", amt); }
+function mix(a, b, t) {
+  const ca = hex2rgb(a), cb = hex2rgb(b);
+  const r = Math.round(ca[0] + (cb[0] - ca[0]) * t);
+  const g = Math.round(ca[1] + (cb[1] - ca[1]) * t);
+  const bl = Math.round(ca[2] + (cb[2] - ca[2]) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+function hex2rgb(h) {
+  h = h.replace("#", "");
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+// Main entry. `view` bundles everything the frame needs.
+export function render(ctx, view) {
+  const { cam, scene, w, h, ui = {} } = view;
+  ctx.save();
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = scene.background || THEME.paper;
+  ctx.fillRect(0, 0, w, h);
+
+  if (scene.grid.show) drawGrid(ctx, cam, w, h, scene.grid);
+
+  // Layers: room walls, table surfaces, scenery areas, buildings, then track.
+  for (const p of scene.pieces) if (p.kind === "room") drawRoom(ctx, cam, p, view);
+  for (const p of scene.pieces) if (p.kind === "table") drawTable(ctx, cam, p, view);
+  for (const p of scene.pieces) if (p.kind === "area") drawArea(ctx, cam, p, view);
+  for (const p of scene.pieces) if (p.kind === "structure") drawStructure(ctx, cam, p, view);
+
+  drawTrackLayers(ctx, cam, scene.pieces, view);
+
+  for (const p of scene.pieces) if (p.kind === "text") drawText(ctx, cam, p, view);
+
+  // Free connector affordances.
+  if (ui.showFree && ui.freeConns) drawFreeConnectors(ctx, cam, ui.freeConns);
+
+  // Ghost (piece being placed) + snap hint.
+  if (ui.ghost) drawGhost(ctx, cam, ui.ghost, view);
+  if (ui.snapTarget) drawSnapTarget(ctx, cam, ui.snapTarget);
+
+  // Flex drawing preview.
+  if (ui.flexPreview) drawFlexPreview(ctx, cam, ui.flexPreview);
+
+  // Rubber-band shapes (table/room/measure).
+  if (ui.rubber) drawRubber(ctx, cam, ui.rubber, view);
+  if (ui.measure) drawMeasure(ctx, cam, ui.measure, view);
+
+  // Selection highlight.
+  if (ui.selection && ui.selection.size) drawSelection(ctx, cam, scene, ui.selection);
+
+  ctx.restore();
+}
+
+// ---- Grid -------------------------------------------------------------------
+
+function drawGrid(ctx, cam, w, h, grid) {
+  const s = grid.spacingMm;
+  if (!s) return;
+  const stepPx = s * cam.zoom;
+  // Level-of-detail: only draw when lines aren't denser than 6px.
+  let mult = 1;
+  while (stepPx * mult < 6) mult *= 5;
+  const eff = s * mult;
+  const tl = Cam.toWorld(cam, { x: 0, y: 0 });
+  const br = Cam.toWorld(cam, { x: w, y: h });
+  const x0 = Math.floor(tl.x / eff) * eff;
+  const y0 = Math.floor(tl.y / eff) * eff;
+
+  ctx.lineWidth = 1;
+  for (let x = x0; x <= br.x; x += eff) {
+    const sx = (x - cam.x) * cam.zoom;
+    const major = Math.abs(x % (eff * 5)) < 1e-6;
+    ctx.strokeStyle = Math.abs(x) < 1e-6 ? THEME.gridAxis : (major ? THEME.gridMajor : THEME.gridMinor);
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
+  }
+  for (let y = y0; y <= br.y; y += eff) {
+    const sy = (y - cam.y) * cam.zoom;
+    const major = Math.abs(y % (eff * 5)) < 1e-6;
+    ctx.strokeStyle = Math.abs(y) < 1e-6 ? THEME.gridAxis : (major ? THEME.gridMajor : THEME.gridMinor);
+    ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(w, sy); ctx.stroke();
+  }
+}
+
+// ---- Tables & rooms ---------------------------------------------------------
+
+function drawTable(ctx, cam, t, view) {
+  ctx.save();
+  const c = Cam.toScreen(cam, { x: t.x, y: t.y });
+  ctx.translate(c.x, c.y);
+  ctx.rotate((t.rot || 0) * G.DEG);
+  const w = t.w * cam.zoom, h = t.h * cam.zoom;
+  // Shadow
+  ctx.shadowColor = THEME.shadow;
+  ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
+  ctx.fillStyle = THEME.tableFill;
+  roundRect(ctx, 0, 0, w, h, Math.min(10, w * 0.03));
+  ctx.fill();
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  // Top highlight band
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, THEME.tableTop);
+  grad.addColorStop(0.5, THEME.tableFill);
+  grad.addColorStop(1, mix(THEME.tableFill, "#000", 0.06));
+  ctx.fillStyle = grad;
+  roundRect(ctx, 0, 0, w, h, Math.min(10, w * 0.03));
+  ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = THEME.tableEdge; ctx.stroke();
+  if (t.name) {
+    ctx.fillStyle = "rgba(80,66,40,0.75)";
+    ctx.font = `600 ${Math.max(11, Math.min(20, h * 0.09))}px 'Inter', system-ui, sans-serif`;
+    ctx.textBaseline = "top";
+    ctx.fillText(t.name, 8, 6);
+  }
+  ctx.restore();
+}
+
+function drawRoom(ctx, cam, r, view) {
+  if (r.points.length < 2) return;
+  ctx.save();
+  ctx.beginPath();
+  r.points.forEach((p, i) => {
+    const s = Cam.toScreen(cam, p);
+    i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y);
+  });
+  if (r.closed) ctx.closePath();
+  ctx.fillStyle = THEME.roomFill;
+  if (r.closed) ctx.fill();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(3, 6 * cam.zoom * 0.5 + 2);
+  ctx.strokeStyle = THEME.roomWall;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawArea(ctx, cam, a, view) {
+  if (a.points.length < 3) return;
+  const mat = MATERIALS[a.material] || MATERIALS.grass;
+  ctx.save();
+  ctx.beginPath();
+  a.points.forEach((p, i) => { const s = Cam.toScreen(cam, p); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
+  ctx.closePath();
+  if (a.material === "water") {
+    // scale the gradient to the shape's screen bounds
+    let miny = Infinity, maxy = -Infinity;
+    for (const p of a.points) { const s = Cam.toScreen(cam, p); if (s.y < miny) miny = s.y; if (s.y > maxy) maxy = s.y; }
+    const g = ctx.createLinearGradient(0, miny, 0, maxy);
+    g.addColorStop(0, lighten(mat.fill, 0.18));
+    g.addColorStop(1, darken(mat.fill, 0.08));
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = mat.fill;
+  }
+  ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = mat.edge; ctx.lineJoin = "round"; ctx.stroke();
+  if (a.material === "forest") drawForestTufts(ctx, cam, a);
+  ctx.restore();
+}
+
+function drawForestTufts(ctx, cam, a) {
+  ctx.save();
+  ctx.clip();
+  let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+  for (const p of a.points) { minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); }
+  const step = 220; // mm between trees
+  const rPx = Math.max(2.5, 26 * cam.zoom);
+  for (let x = minx; x <= maxx; x += step) {
+    for (let y = miny; y <= maxy; y += step) {
+      const j = hashJitter(x, y);
+      const wx = x + j.x * step * 0.6, wy = y + j.y * step * 0.6;
+      const s = Cam.toScreen(cam, { x: wx, y: wy });
+      ctx.beginPath(); ctx.arc(s.x, s.y, rPx, 0, Math.PI * 2);
+      ctx.fillStyle = j.x > 0 ? "#3f6a32" : "#59854a";
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function hashJitter(x, y) {
+  const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  const f = h - Math.floor(h);
+  const h2 = Math.sin(x * 39.346 + y * 11.135) * 24634.6345;
+  const f2 = h2 - Math.floor(h2);
+  return { x: f * 2 - 1, y: f2 * 2 - 1 };
+}
+
+function drawStructure(ctx, cam, b, view) {
+  ctx.save();
+  const c = Cam.toScreen(cam, { x: b.x, y: b.y });
+  ctx.translate(c.x, c.y);
+  ctx.rotate((b.rot || 0) * G.DEG);
+  const w = b.w * cam.zoom, h = b.h * cam.zoom;
+  ctx.shadowColor = THEME.shadow; ctx.shadowBlur = 9; ctx.shadowOffsetY = 4;
+  ctx.fillStyle = b.color || "#b5563f";
+  roundRect(ctx, 0, 0, w, h, Math.min(4, w * 0.04));
+  ctx.fill();
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  // roof shading
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, lighten(b.color || "#b5563f", 0.14));
+  g.addColorStop(1, darken(b.color || "#b5563f", 0.14));
+  ctx.fillStyle = g; roundRect(ctx, 0, 0, w, h, Math.min(4, w * 0.04)); ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = darken(b.color || "#b5563f", 0.28); ctx.stroke();
+  if (b.name && w > 30) {
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.font = `600 ${Math.max(9, Math.min(15, h * 0.16))}px 'Inter', system-ui, sans-serif`;
+    ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    ctx.fillText(b.name, w / 2, h / 2);
+    ctx.textAlign = "start";
+  }
+  ctx.restore();
+}
+
+function drawText(ctx, cam, t, view) {
+  ctx.save();
+  const c = Cam.toScreen(cam, { x: t.x, y: t.y });
+  ctx.translate(c.x, c.y);
+  ctx.rotate((t.rot || 0) * G.DEG);
+  const px = Math.max(9, t.size * cam.zoom);
+  ctx.font = `600 ${px}px 'Inter', system-ui, sans-serif`;
+  ctx.fillStyle = t.color || THEME.text;
+  ctx.textBaseline = "middle";
+  // subtle halo for legibility over track
+  ctx.lineWidth = Math.max(2, px * 0.16);
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.lineJoin = "round";
+  ctx.strokeText(t.text, 0, 0);
+  ctx.fillText(t.text, 0, 0);
+  ctx.restore();
+}
+
+// ---- Track (multi-pass for continuous look) ---------------------------------
+
+function trackPieces(pieces) {
+  return pieces.filter((p) => p.kind === "track" || p.kind === "flex");
+}
+
+function drawTrackLayers(ctx, cam, pieces, view) {
+  const tp = trackPieces(pieces);
+  const z = cam.zoom;
+  const showTies = z > 0.18;
+  const showRails = z > 0.05;
+
+  // Pass 1: ballast shoulder + core
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const p of tp) {
+    const st = pieceStyle(p);
+    const gauge = st.gauge;
+    const shoulderW = Math.max(2.5, gauge * (st.roadbed ? 2.6 : 2.0) * z);
+    strokePiece(ctx, cam, p, lighten(st.ballast, 0.18), shoulderW);
+  }
+  for (const p of tp) {
+    const st = pieceStyle(p);
+    const gauge = st.gauge;
+    const coreW = Math.max(2, gauge * (st.roadbed ? 2.0 : 1.55) * z);
+    strokePiece(ctx, cam, p, st.ballast, coreW);
+  }
+
+  // Pass 2: ties
+  if (showTies) {
+    for (const p of tp) {
+      const st = pieceStyle(p);
+      drawTies(ctx, cam, p, st);
+    }
+  }
+
+  // Pass 3: rails (two offset lines) with a subtle metallic highlight.
+  if (showRails) {
+    for (const p of tp) {
+      const st = pieceStyle(p);
+      const railW = Math.max(0.8, Math.min(3.2, gaugeRailWidth(st.code) * z * 20));
+      drawRails(ctx, cam, p, st, railW, st.rail);
+    }
+    if (z > 0.5) {
+      for (const p of tp) {
+        const st = pieceStyle(p);
+        const railW = Math.max(0.8, Math.min(3.2, gaugeRailWidth(st.code) * z * 20));
+        drawRails(ctx, cam, p, st, railW * 0.42, lighten(st.rail, 0.4));
+      }
+    }
+  }
+}
+
+function gaugeRailWidth(code) {
+  // rail code ~ thousandths of an inch height; map to a mm-ish visual width.
+  return (code || 83) / 1000 * 25.4 * 0.9;
+}
+
+// Stroke a piece's centreline as a single colour/width (ballast passes).
+function strokePiece(ctx, cam, piece, color, widthPx) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = widthPx;
+  if (piece.kind === "flex") {
+    const pts = flexCenterline(piece);
+    strokePolyline(ctx, cam, pts);
+  } else {
+    for (const seg of worldSegments(piece)) strokeSegment(ctx, cam, seg);
+  }
+}
+
+function strokePolyline(ctx, cam, pts) {
+  if (pts.length < 2) return;
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const s = Cam.toScreen(cam, p);
+    i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y);
+  });
+  ctx.stroke();
+}
+
+function strokeSegment(ctx, cam, seg) {
+  ctx.beginPath();
+  if (seg.kind === "line") {
+    const a = Cam.toScreen(cam, seg.a), b = Cam.toScreen(cam, seg.b);
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+  } else {
+    const c = Cam.toScreen(cam, { x: seg.cx, y: seg.cy });
+    ctx.arc(c.x, c.y, seg.r * cam.zoom, seg.start, seg.end, seg.ccw);
+  }
+  ctx.stroke();
+}
+
+function drawRails(ctx, cam, piece, st, railW, color) {
+  const half = (st.gauge / 2) ;
+  ctx.strokeStyle = color || st.rail;
+  ctx.lineWidth = railW;
+  ctx.lineCap = "butt";
+  if (piece.kind === "flex") {
+    const pts = flexCenterline(piece);
+    strokeOffsetPolyline(ctx, cam, pts, half);
+    strokeOffsetPolyline(ctx, cam, pts, -half);
+  } else {
+    for (const seg of worldSegments(piece)) {
+      if (seg.kind === "line") {
+        strokeOffsetLine(ctx, cam, seg, half);
+        strokeOffsetLine(ctx, cam, seg, -half);
+      } else {
+        strokeOffsetArc(ctx, cam, seg, half);
+        strokeOffsetArc(ctx, cam, seg, -half);
+      }
+    }
+  }
+  ctx.lineCap = "round";
+}
+
+function strokeOffsetLine(ctx, cam, seg, off) {
+  const d = G.norm(G.sub(seg.b, seg.a));
+  const n = { x: -d.y, y: d.x };
+  const a = { x: seg.a.x + n.x * off, y: seg.a.y + n.y * off };
+  const b = { x: seg.b.x + n.x * off, y: seg.b.y + n.y * off };
+  const sa = Cam.toScreen(cam, a), sb = Cam.toScreen(cam, b);
+  ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y); ctx.stroke();
+}
+
+function strokeOffsetArc(ctx, cam, seg, off) {
+  // Offset toward/away from centre: radius +/- off. Sign depends on sweep so
+  // both rails render; just draw r+off and it's symmetric across calls.
+  const r = seg.r + off;
+  if (r <= 0) return;
+  const c = Cam.toScreen(cam, { x: seg.cx, y: seg.cy });
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, r * cam.zoom, seg.start, seg.end, seg.ccw);
+  ctx.stroke();
+}
+
+function strokeOffsetPolyline(ctx, cam, pts, off) {
+  if (pts.length < 2) return;
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    const d = G.norm(G.sub(next, prev));
+    const n = { x: -d.y, y: d.x };
+    const p = { x: pts[i].x + n.x * off, y: pts[i].y + n.y * off };
+    const s = Cam.toScreen(cam, p);
+    i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y);
+  }
+  ctx.stroke();
+}
+
+function drawTies(ctx, cam, piece, st) {
+  const pts = centerlinePolyline(piece, 3);
+  if (pts.length < 2) return;
+  const spacing = Math.max(st.gauge * 0.45, 4); // mm between ties
+  const tieLen = st.gauge * 1.5;
+  const tieHalf = tieLen / 2;
+  ctx.strokeStyle = st.tie;
+  ctx.lineWidth = Math.max(1, st.gauge * 0.34 * cam.zoom);
+  ctx.lineCap = "butt";
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const segLen = G.dist(a, b);
+    if (segLen < 1e-3) continue;
+    const d = { x: (b.x - a.x) / segLen, y: (b.y - a.y) / segLen };
+    const n = { x: -d.y, y: d.x };
+    let t = acc;
+    while (t < segLen) {
+      const cx = a.x + d.x * t, cy = a.y + d.y * t;
+      const p1 = Cam.toScreen(cam, { x: cx + n.x * tieHalf, y: cy + n.y * tieHalf });
+      const p2 = Cam.toScreen(cam, { x: cx - n.x * tieHalf, y: cy - n.y * tieHalf });
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      t += spacing;
+    }
+    acc = t - segLen;
+  }
+  ctx.lineCap = "round";
+}
+
+// ---- Overlays ---------------------------------------------------------------
+
+function drawFreeConnectors(ctx, cam, freeConns) {
+  ctx.save();
+  for (const c of freeConns) {
+    const s = Cam.toScreen(cam, c);
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = THEME.free; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSnapTarget(ctx, cam, target) {
+  const s = Cam.toScreen(cam, target);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, 8, 0, Math.PI * 2);
+  ctx.strokeStyle = THEME.snapGood; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = THEME.snapGood; ctx.fill();
+  ctx.restore();
+}
+
+function drawGhost(ctx, cam, ghost, view) {
+  ctx.save();
+  ctx.globalAlpha = 0.6;
+  const st = pieceStyle(ghost);
+  strokePiece(ctx, cam, ghost, THEME.accentSoft, Math.max(3, st.gauge * 2.0 * cam.zoom));
+  ctx.globalAlpha = 0.9;
+  drawRails(ctx, cam, ghost, st, Math.max(1, cam.zoom));
+  // show connectors
+  ctx.globalAlpha = 1;
+  for (const c of worldConnectors(ghost)) {
+    const s = Cam.toScreen(cam, c);
+    ctx.beginPath(); ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.accent; ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFlexPreview(ctx, cam, preview) {
+  ctx.save();
+  const pts = preview.centerline;
+  if (pts && pts.length >= 2) {
+    ctx.strokeStyle = THEME.accentSoft;
+    ctx.lineWidth = Math.max(4, (preview.gauge || 16.5) * 1.8 * cam.zoom);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    strokePolyline(ctx, cam, pts);
+    ctx.strokeStyle = THEME.accent; ctx.lineWidth = 1.5;
+    strokePolyline(ctx, cam, pts);
+  }
+  for (const n of preview.nodes || []) {
+    const s = Cam.toScreen(cam, n);
+    ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = THEME.accent; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawRubber(ctx, cam, rubber, view) {
+  ctx.save();
+  ctx.setLineDash([6, 5]);
+  ctx.strokeStyle = THEME.accent; ctx.lineWidth = 1.5;
+  if (rubber.kind === "rect") {
+    const a = Cam.toScreen(cam, rubber.a), b = Cam.toScreen(cam, rubber.b);
+    ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    ctx.fillStyle = "rgba(47,125,209,0.06)";
+    ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+  } else if (rubber.kind === "poly") {
+    ctx.beginPath();
+    rubber.points.forEach((p, i) => { const s = Cam.toScreen(cam, p); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawMeasure(ctx, cam, m, view) {
+  ctx.save();
+  const a = Cam.toScreen(cam, m.a), b = Cam.toScreen(cam, m.b);
+  ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 1.8;
+  ctx.setLineDash([2, 3]);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  ctx.setLineDash([]);
+  for (const s of [a, b]) { ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, Math.PI * 2); ctx.fillStyle = "#c0392b"; ctx.fill(); }
+  if (m.label) {
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    ctx.font = "600 12px 'Inter', system-ui, sans-serif";
+    const tw = ctx.measureText(m.label).width;
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.fillRect(mx - tw / 2 - 5, my - 18, tw + 10, 16);
+    ctx.fillStyle = "#c0392b"; ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    ctx.fillText(m.label, mx, my - 10);
+    ctx.textAlign = "start";
+  }
+  ctx.restore();
+}
+
+function drawSelection(ctx, cam, scene, selection) {
+  ctx.save();
+  ctx.strokeStyle = THEME.accent;
+  for (const p of scene.pieces) {
+    if (!selection.has(p.id)) continue;
+    if (p.kind === "track" || p.kind === "flex") {
+      ctx.lineWidth = Math.max(6, pieceStyle(p).gauge * 2.6 * cam.zoom);
+      ctx.strokeStyle = THEME.accentSoft;
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      strokePiece(ctx, cam, p, THEME.accentSoft, ctx.lineWidth);
+    } else if (p.kind === "table" || p.kind === "structure") {
+      const c = Cam.toScreen(cam, { x: p.x, y: p.y });
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate((p.rot || 0) * G.DEG);
+      ctx.lineWidth = 2.5; ctx.strokeStyle = THEME.accent;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(-2, -2, p.w * cam.zoom + 4, p.h * cam.zoom + 4);
+      ctx.restore();
+    } else if (p.kind === "text") {
+      const c = Cam.toScreen(cam, { x: p.x, y: p.y });
+      ctx.lineWidth = 1.5; ctx.strokeStyle = THEME.accent; ctx.setLineDash([4, 3]);
+      ctx.strokeRect(c.x - 4, c.y - p.size * cam.zoom / 2 - 2, 8 + ctx.measureText ? 60 : 60, p.size * cam.zoom + 4);
+    } else if (p.kind === "room" || p.kind === "area") {
+      ctx.lineWidth = 3; ctx.strokeStyle = THEME.accent; ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      p.points.forEach((pt, i) => { const s = Cam.toScreen(cam, pt); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}

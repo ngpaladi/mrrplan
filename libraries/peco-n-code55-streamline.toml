@@ -1,0 +1,73 @@
+# Peco Streamline — N (1:160), code 55 rail, flex + turnouts
+[system]
+id = "peco-n-code55-streamline"
+brand = "Peco"
+system = "Streamline"
+scale = "N"
+gauge_mm = 9.0
+code = 55
+roadbed = false
+ballast = "#6a655b"
+rail = "#41403c"
+tie = "#524d46"
+url = "https://peco-uk.com/"
+
+[[parts]]
+sku = "SL-300"
+name = 'Flexible Track 914mm (36")'
+type = "flex"
+length_mm = 914.0
+
+[[parts]]
+sku = "SL-E387"
+name = "Turnout Small Radius Left"
+type = "turnout"
+hand = "left"
+length_mm = 82.0
+radius_mm = 305.0
+angle_deg = 22.0
+
+[[parts]]
+sku = "SL-E388"
+name = "Turnout Small Radius Right"
+type = "turnout"
+hand = "right"
+length_mm = 82.0
+radius_mm = 305.0
+angle_deg = 22.0
+
+[[parts]]
+sku = "SL-E389"
+name = "Turnout Medium Radius Left"
+type = "turnout"
+hand = "left"
+length_mm = 129.0
+radius_mm = 457.0
+angle_deg = 12.0
+
+[[parts]]
+sku = "SL-E390"
+name = "Turnout Medium Radius Right"
+type = "turnout"
+hand = "right"
+length_mm = 129.0
+radius_mm = 457.0
+angle_deg = 12.0
+
+[[parts]]
+sku = "SL-E391"
+name = "Turnout Large Radius Left"
+type = "turnout"
+hand = "left"
+length_mm = 155.0
+radius_mm = 774.0
+angle_deg = 10.0
+
+[[parts]]
+sku = "SL-E392"
+name = "Turnout Large Radius Right"
+type = "turnout"
+hand = "right"
+length_mm = 155.0
+radius_mm = 774.0
+angle_deg = 10.0

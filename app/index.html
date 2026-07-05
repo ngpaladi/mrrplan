@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model Railroad Planner</title>
+  <meta name="description" content="A free, browser-based model railroad track planner with real track libraries, snapping, flex track and print-quality export." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7dd1'/%3E%3Cg stroke='%23fff' stroke-width='2.4' fill='none'%3E%3Cpath d='M5 20h22'/%3E%3Cpath d='M5 12h22'/%3E%3Cpath d='M9 9v14M15 9v14M21 9v14M27 9v14' stroke-width='1.4'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top toolbar -->
+    <header id="toolbar">
+      <div class="brand">
+        <span class="logo">▤</span>
+        <span class="title">Model Railroad Planner</span>
+      </div>
+
+      <div class="tools" id="toolButtons">
+        <button class="tool" data-tool="select" title="Select / move (V)"><span>⬚</span>Select</button>
+        <button class="tool" data-tool="place" title="Place track (B)"><span>▬</span>Track</button>
+        <button class="tool" data-tool="flex" title="Flex track (F)"><span>⌇</span>Flex</button>
+        <button class="tool" data-tool="table" title="Baseboard / table (T)"><span>▭</span>Table</button>
+        <button class="tool" data-tool="room" title="Room outline (R)"><span>◳</span>Room</button>
+        <button class="tool" data-tool="area" title="Scenery area (S)"><span>❖</span>Scenery</button>
+        <button class="tool" data-tool="structure" title="Building (G)"><span>⌂</span>Building</button>
+        <button class="tool" data-tool="text" title="Text label (X)"><span>A</span>Text</button>
+        <button class="tool" data-tool="measure" title="Measure (D)"><span>↔</span>Measure</button>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="actions">
+        <button id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
+        <button id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
+        <span class="divider"></span>
+        <button id="btnNew" title="New layout">New</button>
+        <button id="btnOpen" title="Open project">Open</button>
+        <button id="btnSave" title="Save project">Save</button>
+        <span class="divider"></span>
+        <button id="btnExport" class="primary" title="Export image">Export ▾</button>
+      </div>
+    </header>
+
+    <!-- Left panel: track library -->
+    <aside id="library">
+      <div class="panel-head">
+        <h2>Track Library</h2>
+      </div>
+      <div class="lib-filters">
+        <label>Scale
+          <select id="scaleFilter"></select>
+        </label>
+        <input type="search" id="partSearch" placeholder="Search parts…" />
+      </div>
+      <div id="systemList" class="system-list"></div>
+    </aside>
+
+    <!-- Canvas -->
+    <main id="stage">
+      <canvas id="canvas"></canvas>
+      <div id="hud">
+        <div class="hud-left">
+          <span id="statusTool">Select</span>
+          <span id="statusHint"></span>
+        </div>
+        <div class="hud-right">
+          <span id="statusCoords">0, 0</span>
+          <span id="statusLen"></span>
+        </div>
+      </div>
+      <div id="zoomControls">
+        <button id="btnZoomIn" title="Zoom in">＋</button>
+        <button id="btnZoomOut" title="Zoom out">－</button>
+        <button id="btnZoomFit" title="Fit to view (0)">⤢</button>
+      </div>
+    </main>
+
+    <!-- Right panel: inspector -->
+    <aside id="inspector">
+      <div class="panel-head"><h2 id="inspectorTitle">Layout</h2></div>
+      <div id="inspectorBody" class="inspector-body"></div>
+    </aside>
+
+    <!-- Export menu -->
+    <div id="exportMenu" class="menu hidden">
+      <button data-export="png">Export PNG (high-res)</button>
+      <button data-export="png2x">Export PNG (print 6 px/mm)</button>
+      <button data-export="svg">Export SVG (vector)</button>
+      <button data-export="svggrid">Export SVG with grid</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

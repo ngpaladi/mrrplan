@@ -1,0 +1,73 @@
+# Atlas — N scale (1:160), code 55 rail — fine-scale flex + turnouts
+[system]
+id = "atlas-n-code55"
+brand = "Atlas"
+system = "Code 55"
+scale = "N"
+gauge_mm = 9.0
+code = 55
+roadbed = false
+ballast = "#6b665c"
+rail = "#43433f"
+tie = "#57514a"
+url = "https://shop.atlasrr.com/"
+
+[[parts]]
+sku = "2019"
+name = 'Super-Flex Track 30"'
+type = "flex"
+length_mm = 762.0
+
+[[parts]]
+sku = "2050"
+name = "Turnout #5 Left"
+type = "turnout"
+hand = "left"
+length_mm = 116.0
+radius_mm = 660.0
+angle_deg = 11.3
+
+[[parts]]
+sku = "2051"
+name = "Turnout #5 Right"
+type = "turnout"
+hand = "right"
+length_mm = 116.0
+radius_mm = 660.0
+angle_deg = 11.3
+
+[[parts]]
+sku = "2052"
+name = "Turnout #7 Left"
+type = "turnout"
+hand = "left"
+length_mm = 155.0
+radius_mm = 1120.0
+angle_deg = 8.1
+
+[[parts]]
+sku = "2053"
+name = "Turnout #7 Right"
+type = "turnout"
+hand = "right"
+length_mm = 155.0
+radius_mm = 1120.0
+angle_deg = 8.1
+
+[[parts]]
+sku = "2056"
+name = "Turnout #10 Left"
+type = "turnout"
+hand = "left"
+length_mm = 216.0
+radius_mm = 2300.0
+angle_deg = 5.7
+
+[[parts]]
+sku = "2057"
+name = "Turnout #10 Right"
+type = "turnout"
+hand = "right"
+length_mm = 216.0
+radius_mm = 2300.0
+angle_deg = 5.7

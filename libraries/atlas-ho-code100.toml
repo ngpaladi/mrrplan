@@ -1,0 +1,118 @@
+# Atlas — HO scale (1:87.1), code 100 rail — Snap-Track + Custom-Line
+[system]
+id = "atlas-ho-code100"
+brand = "Atlas"
+system = "Code 100"
+scale = "HO"
+gauge_mm = 16.5
+code = 100
+roadbed = false
+ballast = "#726c62"
+rail = "#4a4944"
+tie = "#5c564e"
+url = "https://shop.atlasrr.com/"
+
+[[parts]]
+sku = "168"
+name = 'Super-Flex Track 36"'
+type = "flex"
+length_mm = 914.4
+
+[[parts]]
+sku = "150"
+name = 'Straight 9"'
+type = "straight"
+length_mm = 228.6
+
+[[parts]]
+sku = "151"
+name = 'Straight 6"'
+type = "straight"
+length_mm = 152.4
+
+[[parts]]
+sku = "152"
+name = 'Straight 3"'
+type = "straight"
+length_mm = 76.2
+
+[[parts]]
+sku = "153"
+name = 'Straight 1.5"'
+type = "straight"
+length_mm = 38.1
+
+[[parts]]
+sku = "155"
+name = 'Curve 18" R, 30°'
+type = "curve"
+radius_mm = 457.2
+angle_deg = 30.0
+
+[[parts]]
+sku = "157"
+name = 'Curve 22" R, 30°'
+type = "curve"
+radius_mm = 558.8
+angle_deg = 30.0
+
+[[parts]]
+sku = "834"
+name = "Snap-Switch Left (18\" R)"
+type = "turnout"
+hand = "left"
+length_mm = 228.6
+radius_mm = 457.2
+angle_deg = 30.0
+
+[[parts]]
+sku = "835"
+name = "Snap-Switch Right (18\" R)"
+type = "turnout"
+hand = "right"
+length_mm = 228.6
+radius_mm = 457.2
+angle_deg = 30.0
+
+[[parts]]
+sku = "560"
+name = "Custom-Line #4 Left"
+type = "turnout"
+hand = "left"
+length_mm = 168.0
+radius_mm = 559.0
+angle_deg = 14.0
+
+[[parts]]
+sku = "561"
+name = "Custom-Line #4 Right"
+type = "turnout"
+hand = "right"
+length_mm = 168.0
+radius_mm = 559.0
+angle_deg = 14.0
+
+[[parts]]
+sku = "563"
+name = "Custom-Line #6 Left"
+type = "turnout"
+hand = "left"
+length_mm = 231.0
+radius_mm = 1067.0
+angle_deg = 9.5
+
+[[parts]]
+sku = "564"
+name = "Custom-Line #6 Right"
+type = "turnout"
+hand = "right"
+length_mm = 231.0
+radius_mm = 1067.0
+angle_deg = 9.5
+
+[[parts]]
+sku = "60"
+name = "Crossing 90°"
+type = "crossing"
+length_mm = 100.0
+cross_angle_deg = 90.0

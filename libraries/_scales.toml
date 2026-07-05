@@ -1,0 +1,51 @@
+# Modelling scales & their prototype ratios. Used for "scale units" display
+# (dimensions shown as the real/prototype size) and default grid spacing.
+# Filenames beginning with "_" are treated as metadata, not track systems.
+
+[[scales]]
+id = "Z"
+name = "Z"
+ratio = 220.0
+gauge_mm = 6.5
+
+[[scales]]
+id = "N"
+name = "N"
+ratio = 160.0
+gauge_mm = 9.0
+
+[[scales]]
+id = "TT"
+name = "TT"
+ratio = 120.0
+gauge_mm = 12.0
+
+[[scales]]
+id = "HO"
+name = "HO"
+ratio = 87.1
+gauge_mm = 16.5
+
+[[scales]]
+id = "OO"
+name = "OO"
+ratio = 76.2
+gauge_mm = 16.5
+
+[[scales]]
+id = "S"
+name = "S"
+ratio = 64.0
+gauge_mm = 22.42
+
+[[scales]]
+id = "O"
+name = "O"
+ratio = 48.0
+gauge_mm = 32.0
+
+[[scales]]
+id = "G"
+name = "G"
+ratio = 22.5
+gauge_mm = 45.0

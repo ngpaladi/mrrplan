@@ -1,0 +1,64 @@
+# Atlas O — O scale (1:48), code 148 rail, 2-rail sectional (O-scale gauge 32mm)
+[system]
+id = "atlas-o-code148"
+brand = "Atlas O"
+system = "21st Century Track"
+scale = "O"
+gauge_mm = 32.0
+code = 148
+roadbed = false
+ballast = "#726c62"
+rail = "#4a4944"
+tie = "#5c564e"
+url = "https://www.atlaso.com/"
+
+[[parts]]
+sku = "6050"
+name = 'Straight 10"'
+type = "straight"
+length_mm = 254.0
+
+[[parts]]
+sku = "6051"
+name = 'Straight 5"'
+type = "straight"
+length_mm = 127.0
+
+[[parts]]
+sku = "6060"
+name = 'Curve O-45 (45" R, 30°)'
+type = "curve"
+radius_mm = 1143.0
+angle_deg = 30.0
+
+[[parts]]
+sku = "6062"
+name = 'Curve O-54 (54" R, 30°)'
+type = "curve"
+radius_mm = 1371.6
+angle_deg = 30.0
+
+[[parts]]
+sku = "6064"
+name = 'Curve O-63 (63" R, 22.5°)'
+type = "curve"
+radius_mm = 1600.2
+angle_deg = 22.5
+
+[[parts]]
+sku = "6076"
+name = "Turnout #5 Left"
+type = "turnout"
+hand = "left"
+length_mm = 330.0
+radius_mm = 1371.6
+angle_deg = 11.3
+
+[[parts]]
+sku = "6077"
+name = "Turnout #5 Right"
+type = "turnout"
+hand = "right"
+length_mm = 330.0
+radius_mm = 1371.6
+angle_deg = 11.3

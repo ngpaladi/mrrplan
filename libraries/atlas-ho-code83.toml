@@ -1,0 +1,126 @@
+# Atlas — HO scale (1:87.1), code 83 rail — Snap-Track + Custom-Line
+[system]
+id = "atlas-ho-code83"
+brand = "Atlas"
+system = "Code 83"
+scale = "HO"
+gauge_mm = 16.5
+code = 83
+roadbed = false
+ballast = "#6f6a60"
+rail = "#45443f"
+tie = "#5a544c"
+url = "https://shop.atlasrr.com/"
+
+[[parts]]
+sku = "500"
+name = 'Super-Flex Track 36"'
+type = "flex"
+length_mm = 914.4
+
+[[parts]]
+sku = "520"
+name = 'Straight 9"'
+type = "straight"
+length_mm = 228.6
+
+[[parts]]
+sku = "521"
+name = 'Straight 6"'
+type = "straight"
+length_mm = 152.4
+
+[[parts]]
+sku = "522"
+name = 'Straight 3"'
+type = "straight"
+length_mm = 76.2
+
+[[parts]]
+sku = "525"
+name = 'Curve 18" R, 30°'
+type = "curve"
+radius_mm = 457.2
+angle_deg = 30.0
+
+[[parts]]
+sku = "526"
+name = 'Curve 22" R, 30°'
+type = "curve"
+radius_mm = 558.8
+angle_deg = 30.0
+
+[[parts]]
+sku = "527"
+name = 'Curve 24" R, 30°'
+type = "curve"
+radius_mm = 609.6
+angle_deg = 30.0
+
+[[parts]]
+sku = "560"
+name = "Custom-Line #4 Left"
+type = "turnout"
+hand = "left"
+length_mm = 168.0
+radius_mm = 559.0
+angle_deg = 14.0
+
+[[parts]]
+sku = "561"
+name = "Custom-Line #4 Right"
+type = "turnout"
+hand = "right"
+length_mm = 168.0
+radius_mm = 559.0
+angle_deg = 14.0
+
+[[parts]]
+sku = "564"
+name = "Custom-Line #6 Left"
+type = "turnout"
+hand = "left"
+length_mm = 231.0
+radius_mm = 1067.0
+angle_deg = 9.5
+
+[[parts]]
+sku = "565"
+name = "Custom-Line #6 Right"
+type = "turnout"
+hand = "right"
+length_mm = 231.0
+radius_mm = 1067.0
+angle_deg = 9.5
+
+[[parts]]
+sku = "568"
+name = "Custom-Line #8 Left"
+type = "turnout"
+hand = "left"
+length_mm = 297.0
+radius_mm = 1854.0
+angle_deg = 7.1
+
+[[parts]]
+sku = "569"
+name = "Custom-Line #8 Right"
+type = "turnout"
+hand = "right"
+length_mm = 297.0
+radius_mm = 1854.0
+angle_deg = 7.1
+
+[[parts]]
+sku = "581"
+name = "Crossing 90°"
+type = "crossing"
+length_mm = 100.0
+cross_angle_deg = 90.0
+
+[[parts]]
+sku = "584"
+name = "Crossing 25°"
+type = "crossing"
+length_mm = 150.0
+cross_angle_deg = 25.0
