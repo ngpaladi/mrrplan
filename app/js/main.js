@@ -151,8 +151,26 @@ class App {
         || (this.tablePoints.length ? { kind: "poly", points: [...this.tablePoints, this.cursorWorld] } : null)
         || (this.roadNodes.length ? { kind: "poly", points: [...this.roadNodes, this.cursorWorld] } : null),
       measure: this.measure,
+      segLabel: this.segLabel(),
     };
     render(ctx, { cam: this.cam, scene: this.scene, w: this.w, h: this.h, ui });
+  }
+
+  // The polyline currently being drawn (for the live segment read-out), if any.
+  activeDrawPoly() {
+    if (this.roomPoints.length) return this.roomPoints;
+    if (this.areaPoints.length) return this.areaPoints;
+    if (this.tablePoints.length) return this.tablePoints;
+    if (this.roadNodes.length) return this.roadNodes;
+    if (this.flexNodes.length) return this.flexNodes;
+    return null;
+  }
+  segLabel() {
+    const poly = this.activeDrawPoly();
+    if (!poly || !poly.length) return null;
+    const last = poly[poly.length - 1];
+    const ratio = scaleRatio(this.scene.scaleId);
+    return { at: this.cursorWorld, text: formatLength(G.dist(last, this.cursorWorld), this.scene.units, ratio) };
   }
 
   // ---- tools ---------------------------------------------------------------
@@ -725,6 +743,15 @@ class App {
     const ratio = scaleRatio(this.scene.scaleId);
     document.getElementById("statusCoords").textContent =
       `${formatLength(world.x, this.scene.units, ratio)}, ${formatLength(world.y, this.scene.units, ratio)}`;
+    const poly = this.activeDrawPoly();
+    if (poly && poly.length) {
+      const last = poly[poly.length - 1];
+      const seg = G.dist(last, world);
+      const total = G.polylineLength([...poly, world]);
+      document.getElementById("statusLen").textContent =
+        `◺ ${formatLength(seg, this.scene.units, ratio)}  ·  Σ ${formatLength(total, this.scene.units, ratio)}`;
+      return;
+    }
     if (this.selection.size === 1) {
       const p = findPiece(this.scene, [...this.selection][0]);
       if (p && (p.kind === "track" || p.kind === "flex"))

@@ -77,6 +77,7 @@ export function render(ctx, view) {
   // Rubber-band shapes (table/room/measure).
   if (ui.rubber) drawRubber(ctx, cam, ui.rubber, view);
   if (ui.measure) drawMeasure(ctx, cam, ui.measure, view);
+  if (ui.segLabel) drawSegLabel(ctx, cam, ui.segLabel);
 
   // Selection highlight.
   if (ui.selection && ui.selection.size) drawSelection(ctx, cam, scene, ui.selection);
@@ -87,31 +88,35 @@ export function render(ctx, view) {
 // ---- Grid -------------------------------------------------------------------
 
 function drawGrid(ctx, cam, w, h, grid) {
-  const s = grid.spacingMm;
-  if (!s) return;
-  const stepPx = s * cam.zoom;
-  // Level-of-detail: only draw when lines aren't denser than 6px.
-  let mult = 1;
-  while (stepPx * mult < 6) mult *= 5;
-  const eff = s * mult;
+  const minor = grid.spacingMm;
+  if (!minor) return;
+  let major = grid.majorMm && grid.majorMm > minor ? grid.majorMm : minor * 10;
   const tl = Cam.toWorld(cam, { x: 0, y: 0 });
   const br = Cam.toWorld(cam, { x: w, y: h });
-  const x0 = Math.floor(tl.x / eff) * eff;
-  const y0 = Math.floor(tl.y / eff) * eff;
 
-  ctx.lineWidth = 1;
-  for (let x = x0; x <= br.x; x += eff) {
-    const sx = (x - cam.x) * cam.zoom;
-    const major = Math.abs(x % (eff * 5)) < 1e-6;
-    ctx.strokeStyle = Math.abs(x) < 1e-6 ? THEME.gridAxis : (major ? THEME.gridMajor : THEME.gridMinor);
-    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
-  }
-  for (let y = y0; y <= br.y; y += eff) {
-    const sy = (y - cam.y) * cam.zoom;
-    const major = Math.abs(y % (eff * 5)) < 1e-6;
-    ctx.strokeStyle = Math.abs(y) < 1e-6 ? THEME.gridAxis : (major ? THEME.gridMajor : THEME.gridMinor);
-    ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(w, sy); ctx.stroke();
-  }
+  // Minor lines — only when they're not denser than ~5px apart.
+  if (minor * cam.zoom >= 5) drawGridSet(ctx, cam, minor, tl, br, w, h, THEME.gridMinor, 1);
+  // Major (bold) lines — coarsen automatically if the layout is zoomed way out.
+  while (major * cam.zoom < 6) major *= (Number.isInteger(major / minor) ? 2 : 5);
+  drawGridSet(ctx, cam, major, tl, br, w, h, THEME.gridMajor, 1.25);
+  // Axes through the origin.
+  if (tl.x <= 0 && br.x >= 0) { const sx = (0 - cam.x) * cam.zoom; line(ctx, sx, 0, sx, h, THEME.gridAxis, 1.5); }
+  if (tl.y <= 0 && br.y >= 0) { const sy = (0 - cam.y) * cam.zoom; line(ctx, 0, sy, w, sy, THEME.gridAxis, 1.5); }
+}
+
+function drawGridSet(ctx, cam, spacing, tl, br, w, h, color, lw) {
+  ctx.strokeStyle = color; ctx.lineWidth = lw;
+  const x0 = Math.floor(tl.x / spacing) * spacing;
+  ctx.beginPath();
+  for (let x = x0; x <= br.x; x += spacing) { const sx = (x - cam.x) * cam.zoom; ctx.moveTo(sx, 0); ctx.lineTo(sx, h); }
+  const y0 = Math.floor(tl.y / spacing) * spacing;
+  for (let y = y0; y <= br.y; y += spacing) { const sy = (y - cam.y) * cam.zoom; ctx.moveTo(0, sy); ctx.lineTo(w, sy); }
+  ctx.stroke();
+}
+
+function line(ctx, x1, y1, x2, y2, color, lw) {
+  ctx.strokeStyle = color; ctx.lineWidth = lw;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
 }
 
 // ---- Tables & rooms ---------------------------------------------------------
@@ -588,6 +593,19 @@ function drawMeasure(ctx, cam, m, view) {
     ctx.fillText(m.label, mx, my - 10);
     ctx.textAlign = "start";
   }
+  ctx.restore();
+}
+
+function drawSegLabel(ctx, cam, seg) {
+  const s = Cam.toScreen(cam, seg.at);
+  ctx.save();
+  ctx.font = "600 12px 'Inter', system-ui, sans-serif";
+  const tw = ctx.measureText(seg.text).width;
+  const x = s.x + 16, y = s.y - 16;
+  ctx.fillStyle = "rgba(24,27,33,0.92)";
+  roundRect(ctx, x - 7, y - 12, tw + 14, 22, 6); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.textBaseline = "middle";
+  ctx.fillText(seg.text, x, y - 1);
   ctx.restore();
 }
 

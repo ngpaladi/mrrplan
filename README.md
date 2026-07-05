@@ -27,6 +27,9 @@ your benchwork and room, add scenery and buildings, and export a
   ends snap to open sectional-track ends.
 - **Grid snapping in any unit** — millimetres, centimetres, metres, inches,
   feet-and-inches, or **prototype "scale" feet / metres** for the selected scale.
+  The grid shows **minor and major lines** (e.g. 1-inch minor, 1-foot major) and
+  snapping lands on either. A **live segment length** appears at the cursor while
+  you draw benchwork, rooms, scenery or roads.
 - **Benchwork & rooms** — draw rectangular baseboards, or **click corners for
   arbitrary-polygon benchwork** (L-shape, U-shape, around-the-walls), plus a room
   outline to plan your space.

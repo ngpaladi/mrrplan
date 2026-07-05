@@ -1,7 +1,7 @@
 // ui.js — builds the track-library palette and the context inspector panel.
 
 import { libraryData, getPart, scaleRatio, allScales } from "./library.js";
-import { formatLength, toMm, UNIT_LABELS, defaultGridMm } from "./units.js";
+import { formatLength, toMm, UNIT_LABELS, defaultGridMm, defaultMajorMm } from "./units.js";
 import { pieceLength, MATERIALS } from "./model.js";
 
 // ---- Library palette ---------------------------------------------------------
@@ -166,20 +166,29 @@ function renderLayoutInspector(app, body) {
   unitSel.onchange = () => {
     s.units = unitSel.value;
     s.grid.spacingMm = defaultGridMm(s.units, scaleRatio(s.scaleId));
+    s.grid.majorMm = defaultMajorMm(s.units, scaleRatio(s.scaleId));
     app.renderInspector(); app.requestRender();
   };
   body.appendChild(field("Units", unitSel));
 
-  // Grid spacing (in current units)
-  const gridVal = displayGrid(s.grid.spacingMm, s.units, ratio);
-  const gridInput = input(String(gridVal), (v) => {
+  // Minor + major grid spacing (in current units). Minor = thin lines; major =
+  // bold lines. For inches/feet the defaults are 1 in (minor) and 1 ft (major).
+  const minorInput = input(String(displayGrid(s.grid.spacingMm, s.units, ratio)), (v) => {
     const num = parseFloat(v);
     if (isFinite(num) && num > 0) { s.grid.spacingMm = toMm(num, s.units, scaleRatio(s.scaleId)); app.requestRender(); }
   }, "number");
-  body.appendChild(field(`Grid spacing (${unitShort(s.units)})`, gridInput));
+  const majorInput = input(String(displayGrid(s.grid.majorMm || s.grid.spacingMm * 10, s.units, ratio)), (v) => {
+    const num = parseFloat(v);
+    if (isFinite(num) && num > 0) { s.grid.majorMm = toMm(num, s.units, scaleRatio(s.scaleId)); app.requestRender(); }
+  }, "number");
+  const gridRow = document.createElement("div"); gridRow.className = "field-row";
+  const mf = field(`Minor grid (${unitShort(s.units)})`, minorInput); mf.style.marginBottom = "0";
+  const jf = field(`Major grid (${unitShort(s.units)})`, majorInput); jf.style.marginBottom = "0";
+  gridRow.append(mf, jf);
+  body.appendChild(gridRow);
 
   body.appendChild(checkbox("Show grid", s.grid.show, (v) => { s.grid.show = v; app.requestRender(); }));
-  body.appendChild(checkbox("Snap to grid", s.grid.snap, (v) => { s.grid.snap = v; }));
+  body.appendChild(checkbox("Snap to grid (minor)", s.grid.snap, (v) => { s.grid.snap = v; }));
   body.appendChild(checkbox("Snap track ends together", s.connectorSnap, (v) => { s.connectorSnap = v; }));
 
   // Stats

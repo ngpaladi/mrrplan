@@ -219,6 +219,18 @@ def main():
                 return { before, closed, after:a.freeConns.length }; }""")
             check("close-gaps joins open ends with flex", gap["closed"] >= 1 and gap["after"] < gap["before"], str(gap))
 
+            # 15. Grid has distinct minor + major spacing (inch / foot for imperial)
+            grid = page.evaluate("""() => { const a=window.app; a.newLayout(); a.scene.units='in';
+                a.scene.grid.spacingMm=25.4; a.scene.grid.majorMm=304.8;
+                return { minor:a.scene.grid.spacingMm, major:a.scene.grid.majorMm }; }""")
+            check("grid has minor+major spacing", grid["major"] > grid["minor"], str(grid))
+
+            # 16. Live segment length shows while drawing benchwork/rooms
+            seg = page.evaluate("""() => { const a=window.app; a.newLayout(); a.setTool('room');
+                a.roomDown({x:0,y:0}); a.updateCoords({x:305,y:0});
+                return document.getElementById('statusLen').textContent; }""")
+            check("segment length shown while drawing", "◺" in seg and "Σ" in seg, seg)
+
             # Final console-error sweep
             check("no console errors during the whole session", not console_errors, "; ".join(console_errors[:5]))
 

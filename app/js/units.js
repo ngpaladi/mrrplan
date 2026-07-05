@@ -50,17 +50,31 @@ export function toMm(value, unit, scaleRatio) {
   }
 }
 
-// A sensible default grid spacing (in mm) for each unit.
+// A sensible default MINOR grid spacing (mm) for each unit.
 export function defaultGridMm(unit, scaleRatio) {
   switch (unit) {
     case "mm": return 10;
     case "cm": return 10;
     case "m": return 100;
     case "in": return MM_PER_INCH;              // 1 inch
-    case "ft-in": return 12 * MM_PER_INCH;      // 1 foot
+    case "ft-in": return MM_PER_INCH;           // 1 inch (major = 1 foot)
     case "scale-ft": return (12 * MM_PER_INCH) / scaleRatio; // 1 scale foot
     case "scale-m": return 1000 / scaleRatio;   // 1 scale metre
     default: return 10;
+  }
+}
+
+// A sensible default MAJOR grid spacing (mm) — the bold lines.
+export function defaultMajorMm(unit, scaleRatio) {
+  switch (unit) {
+    case "mm": return 100;
+    case "cm": return 100;
+    case "m": return 1000;
+    case "in": return 12 * MM_PER_INCH;         // 1 foot
+    case "ft-in": return 12 * MM_PER_INCH;      // 1 foot
+    case "scale-ft": return (120 * MM_PER_INCH) / scaleRatio; // 10 scale feet
+    case "scale-m": return 10000 / scaleRatio;  // 10 scale metres
+    default: return 100;
   }
 }
 

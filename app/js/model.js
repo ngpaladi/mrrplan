@@ -13,7 +13,7 @@ export function newScene() {
     meta: { title: "Untitled Layout", author: "", notes: "", date: "" },
     units: "in",
     scaleId: "HO",
-    grid: { spacingMm: 25.4, snap: true, show: true },
+    grid: { spacingMm: 25.4, majorMm: 304.8, snap: true, show: true },
     connectorSnap: true,
     background: "#f4f2ec",
     pieces: [],
