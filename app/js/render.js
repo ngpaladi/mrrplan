@@ -117,6 +117,7 @@ function drawGrid(ctx, cam, w, h, grid) {
 // ---- Tables & rooms ---------------------------------------------------------
 
 function drawTable(ctx, cam, t, view) {
+  if (t.points) return drawTablePoly(ctx, cam, t, view);
   ctx.save();
   const c = Cam.toScreen(cam, { x: t.x, y: t.y });
   ctx.translate(c.x, c.y);
@@ -143,6 +144,31 @@ function drawTable(ctx, cam, t, view) {
     ctx.font = `600 ${Math.max(11, Math.min(20, h * 0.09))}px 'Inter', system-ui, sans-serif`;
     ctx.textBaseline = "top";
     ctx.fillText(t.name, 8, 6);
+  }
+  ctx.restore();
+}
+
+function drawTablePoly(ctx, cam, t, view) {
+  if (t.points.length < 2) return;
+  ctx.save();
+  let miny = Infinity, maxy = -Infinity, sx = 0, sy = 0;
+  const pts = t.points.map((p) => { const s = Cam.toScreen(cam, p); miny = Math.min(miny, s.y); maxy = Math.max(maxy, s.y); sx += s.x; sy += s.y; return s; });
+  const path = () => { ctx.beginPath(); pts.forEach((s, i) => (i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y))); ctx.closePath(); };
+  ctx.shadowColor = THEME.shadow; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
+  ctx.fillStyle = THEME.tableFill; path(); ctx.fill();
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  const grad = ctx.createLinearGradient(0, miny, 0, maxy || miny + 1);
+  grad.addColorStop(0, THEME.tableTop);
+  grad.addColorStop(0.5, THEME.tableFill);
+  grad.addColorStop(1, mix(THEME.tableFill, "#000", 0.06));
+  ctx.fillStyle = grad; path(); ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = THEME.tableEdge; ctx.lineJoin = "round"; ctx.stroke();
+  if (t.name) {
+    ctx.fillStyle = "rgba(80,66,40,0.75)";
+    ctx.font = `600 ${Math.max(11, Math.min(20, (maxy - miny) * 0.08))}px 'Inter', system-ui, sans-serif`;
+    ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    ctx.fillText(t.name, sx / pts.length, sy / pts.length);
+    ctx.textAlign = "start";
   }
   ctx.restore();
 }
@@ -575,6 +601,11 @@ function drawSelection(ctx, cam, scene, selection) {
       ctx.strokeStyle = THEME.accentSoft;
       ctx.lineCap = "round"; ctx.lineJoin = "round";
       strokePiece(ctx, cam, p, THEME.accentSoft, ctx.lineWidth);
+    } else if (p.kind === "table" && p.points) {
+      ctx.lineWidth = 2.5; ctx.strokeStyle = THEME.accent; ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      p.points.forEach((pt, i) => { const s = Cam.toScreen(cam, pt); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
+      ctx.closePath(); ctx.stroke();
     } else if (p.kind === "table" || p.kind === "structure") {
       const c = Cam.toScreen(cam, { x: p.x, y: p.y });
       ctx.save(); ctx.translate(c.x, c.y); ctx.rotate((p.rot || 0) * G.DEG);

@@ -179,8 +179,23 @@ def main():
             png_size = page.evaluate("async () => (await window.mrr.exportPNG(window.app.scene,{pxPerMm:2})).size")
             check("PNG export returns image data", png_size > 1000, f"{png_size} bytes")
 
+            # 11b. Polygon benchwork: click corners with the Table tool -> L-shape
+            page.click('[data-tool="table"]')
+            info = page.evaluate("""() => { const a=window.app; a.newLayout(); a.setTool('table');
+                const r=a.canvas.getBoundingClientRect(); a.cam.zoom=0.3; a.cam.x=-(r.width/2)/0.3; a.cam.y=-(r.height/2)/0.3; a.requestRender();
+                return {left:r.left, top:r.top, zoom:a.cam.zoom, camx:a.cam.x, camy:a.cam.y}; }""")
+            corners = [(-1200, -600), (1200, -600), (1200, 0), (0, 0), (0, 600), (-1200, 600)]
+            for wx, wy in corners:
+                cxp = info["left"] + (wx - info["camx"]) * info["zoom"]
+                cyp = info["top"] + (wy - info["camy"]) * info["zoom"]
+                page.mouse.click(cxp, cyp); page.wait_for_timeout(30)
+            page.keyboard.press("Enter"); page.wait_for_timeout(120)
+            poly = page.evaluate("() => { const t=window.app.scene.pieces.find(p=>p.kind==='table'&&p.points); return t?t.points.length:0; }")
+            check("table tool builds a polygon (L-shaped) benchwork", poly == 6, f"corners={poly}")
+            page.click('[data-tool="select"]')
+
             # 12. Every built-in example loads cleanly
-            for eid in ["pine-hollow", "n-spur", "ho-industrial", "empty-4x8"]:
+            for eid in ["pine-hollow", "n-spur", "ho-industrial", "empty-4x8", "empty-l"]:
                 n = page.evaluate("(id) => { window.app.loadExample(id); return window.app.scene.pieces.length; }", eid)
                 check(f"example '{eid}' loads", n and n > 0, str(n))
 

@@ -18,6 +18,8 @@ export function contentBBox(scene, padMm = 60) {
     if (p.kind === "track" || p.kind === "flex") {
       const w = pieceStyle(p).gauge * 1.4;
       for (const pt of centerlinePolyline(p, 10)) { grow(pt.x - w, pt.y - w); grow(pt.x + w, pt.y + w); }
+    } else if (p.kind === "table" && p.points) {
+      for (const pt of p.points) grow(pt.x, pt.y);
     } else if (p.kind === "table") {
       const corners = [{ x: 0, y: 0 }, { x: p.w, y: 0 }, { x: p.w, y: p.h }, { x: 0, y: p.h }];
       for (const c of corners) { const wc = G.applyTransform(c, { x: p.x, y: p.y, rot: p.rot }); grow(wc.x, wc.y); }
@@ -78,6 +80,14 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
     parts.push(`<path d="${d}" fill="rgba(120,130,150,0.06)" stroke="#8a90a0" stroke-width="5" stroke-linejoin="round"/>`);
   }
   for (const p of scene.pieces) if (p.kind === "table") {
+    if (p.points) {
+      const d = p.points.map((pt, i) => `${i ? "L" : "M"}${off(pt)}`).join(" ") + " Z";
+      let cx = 0, cy = 0; for (const pt of p.points) { cx += pt.x - box.minx; cy += pt.y - box.miny; }
+      cx /= p.points.length; cy /= p.points.length;
+      parts.push(`<path d="${d}" fill="#ecdcc0" stroke="#b79b6e" stroke-width="2" stroke-linejoin="round"/>` +
+        (p.name ? `<text x="${f(cx)}" y="${f(cy)}" font-size="22" fill="#6a552f" font-weight="600" text-anchor="middle" dominant-baseline="middle">${escapeXML(p.name)}</text>` : ""));
+      continue;
+    }
     const t = { x: p.x, y: p.y, rot: p.rot };
     const c = G.applyTransform({ x: 0, y: 0 }, t);
     parts.push(

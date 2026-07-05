@@ -5,7 +5,7 @@
 import { libraryData } from "./library.js";
 import { alignTransform } from "./snap.js";
 import {
-  newScene, makeTrack, makeFlex, makeTable, makeArea, makeStructure, makeRoad, makeText,
+  newScene, makeTrack, makeFlex, makeTable, makeTablePoly, makeArea, makeStructure, makeRoad, makeText,
   worldConnectors,
 } from "./model.js";
 
@@ -148,6 +148,28 @@ export const EXAMPLES = [
       const s = newScene(); s.units = "in"; s.scaleId = "HO"; s.meta.title = "New Layout";
       s.pieces.push(makeTable(-1219, -610, 2438, 1219)); s.pieces[0].name = "4 x 8 ft";
       s.pieces.push(makeArea([{ x: -1209, y: -600 }, { x: 1209, y: -600 }, { x: 1209, y: 599 }, { x: -1209, y: 599 }], "grass"));
+      return s;
+    },
+  },
+
+  {
+    id: "empty-l",
+    name: "L-shaped benchwork",
+    scale: "HO",
+    desc: "An L-shaped, around-the-corner baseboard with grass — a room-corner start.",
+    build() {
+      const s = newScene(); s.units = "in"; s.scaleId = "HO"; s.meta.title = "L-shaped layout";
+      const L = [
+        { x: -1500, y: -700 }, { x: 1500, y: -700 }, { x: 1500, y: -100 },
+        { x: -300, y: -100 }, { x: -300, y: 1100 }, { x: -1500, y: 1100 },
+      ];
+      const t = makeTablePoly(L); t.name = "L benchwork";
+      s.pieces.push(t);
+      // grass inset a touch inside the bench edge
+      s.pieces.push(makeArea([
+        { x: -1490, y: -690 }, { x: 1490, y: -690 }, { x: 1490, y: -110 },
+        { x: -310, y: -110 }, { x: -310, y: 1090 }, { x: -1490, y: 1090 },
+      ], "grass"));
       return s;
     },
   },

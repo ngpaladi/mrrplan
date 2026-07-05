@@ -117,6 +117,11 @@ export function renderInspector(app) {
     body.appendChild(el(`<p class="hint">Click to route a road, double-click (or Enter) to finish. Roads render with a dashed centre line; adjust their width and colour after selecting them.</p>`));
     return;
   }
+  if (app.tool === "table") {
+    titleEl.textContent = "Benchwork";
+    body.appendChild(el(`<p class="hint"><b>Drag</b> to draw a rectangular baseboard, or <b>click</b> corners to build an L-shape, U-shape or any polygon (double-click / Enter to finish, Esc to cancel).</p>`));
+    return;
+  }
   // No selection → layout settings
   titleEl.textContent = "Layout";
   renderLayoutInspector(app, body);
@@ -219,6 +224,13 @@ function renderPieceInspector(app, body, p) {
     return;
   }
   if (p.kind === "table") {
+    if (p.points) {
+      body.appendChild(field("Name", input(p.name || "", (v) => app.mutate(() => { p.name = v; }), "text")));
+      body.appendChild(kv("Corners", String(p.points.length)));
+      body.appendChild(el(`<p class="hint">Polygon benchwork. Drag its corner nodes with the Select tool to reshape it.</p>`));
+      body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
+      return;
+    }
     body.appendChild(field(`Width (${unitShort(s.units)})`, dimInput(app, p, "w")));
     body.appendChild(field(`Height (${unitShort(s.units)})`, dimInput(app, p, "h")));
     body.appendChild(field("Name", input(p.name || "", (v) => app.mutate(() => { p.name = v; }), "text")));

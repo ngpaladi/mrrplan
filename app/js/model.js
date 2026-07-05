@@ -42,6 +42,11 @@ export function makeTable(x, y, w, h, rot = 0) {
   return { id: uid("tab"), kind: "table", x, y, w, h, rot, name: "" };
 }
 
+// Benchwork of an arbitrary shape (L, U, around-the-walls, …).
+export function makeTablePoly(points, name = "") {
+  return { id: uid("tab"), kind: "table", points: points.map((p) => ({ x: p.x, y: p.y })), name };
+}
+
 export function makeRoom(points) {
   return { id: uid("room"), kind: "room", points: points.map((p) => ({ x: p.x, y: p.y })), closed: true };
 }

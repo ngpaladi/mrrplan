@@ -26,6 +26,7 @@ export function hitPiece(p, world, worldTol) {
     return false;
   }
   if (p.kind === "table") {
+    if (p.points) return pointInPolygon(world, p.points);
     const local = G.inverseTransform(world, { x: p.x, y: p.y, rot: p.rot, mirror: false });
     return local.x >= -worldTol && local.y >= -worldTol && local.x <= p.w + worldTol && local.y <= p.h + worldTol;
   }
@@ -78,6 +79,9 @@ export function hitBox(scene, box) {
       continue;
     } else if (p.kind === "road") {
       if (p.nodes.some((pt) => inBox(pt, box))) ids.push(p.id);
+      continue;
+    } else if (p.kind === "table" && p.points) {
+      if (p.points.some((pt) => inBox(pt, box))) ids.push(p.id);
       continue;
     } else if (p.kind === "table" || p.kind === "structure") {
       ref = { x: p.x + p.w / 2, y: p.y + p.h / 2 };

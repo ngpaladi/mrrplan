@@ -4,7 +4,7 @@ import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
 import { loadLibraries, getPart, scaleRatio } from "./library.js";
 import {
-  newScene, makeTrack, makeFlex, makeTable, makeRoom, makeText, makeArea, makeStructure, makeRoad,
+  newScene, makeTrack, makeFlex, makeTable, makeTablePoly, makeRoom, makeText, makeArea, makeStructure, makeRoad,
   worldConnectors, freeConnectors, flexCenterline, findPiece, pieceLength, uid, MATERIALS,
 } from "./model.js";
 import { render } from "./render.js";
@@ -47,6 +47,7 @@ class App {
     this.flexNodes = [];      // committed flex nodes (world)
     this.roomPoints = [];
     this.areaPoints = [];
+    this.tablePoints = [];
     this.roadNodes = [];
     this.areaMaterial = "grass";
     this.rubber = null;
@@ -147,6 +148,7 @@ class App {
       rubber: this.rubber
         || (this.roomPoints.length ? { kind: "poly", points: [...this.roomPoints, this.cursorWorld] } : null)
         || (this.areaPoints.length ? { kind: "poly", points: [...this.areaPoints, this.cursorWorld] } : null)
+        || (this.tablePoints.length ? { kind: "poly", points: [...this.tablePoints, this.cursorWorld] } : null)
         || (this.roadNodes.length ? { kind: "poly", points: [...this.roadNodes, this.cursorWorld] } : null),
       measure: this.measure,
     };
@@ -156,7 +158,7 @@ class App {
   // ---- tools ---------------------------------------------------------------
   setTool(name) {
     this.tool = name;
-    this.flexNodes = []; this.roomPoints = []; this.areaPoints = []; this.roadNodes = []; this.rubber = null;
+    this.flexNodes = []; this.roomPoints = []; this.areaPoints = []; this.tablePoints = []; this.roadNodes = []; this.rubber = null;
     if (name !== "measure") this.measure = null;
     this.snapTarget = null;
     if (name === "place") {
@@ -178,7 +180,7 @@ class App {
       case "select": return "Click to select · drag to move · Del to delete";
       case "place": return this.selectedPartId ? "Click to lay track · R rotate · M mirror · Esc to stop" : "Pick a part from the library ▸";
       case "flex": return "Click to add points · double-click to finish · Esc to cancel";
-      case "table": return "Drag to draw a baseboard";
+      case "table": return "Drag a rectangle · or click corners for any shape (double-click to finish)";
       case "room": return "Click corners · double-click to close";
       case "area": return `Scenery: ${(MATERIALS[this.areaMaterial] || {}).name || "Grass"} · click corners · double-click to fill`;
       case "road": return "Click to route a road · double-click to finish";
@@ -272,7 +274,15 @@ class App {
       case "select": this.selectMove(world); break;
       case "place": this.placeMove(world); break;
       case "flex": this.requestRender(); break;
-      case "table": case "structure": if (this.rubber) { this.rubber.b = gridSnapPoint(world, this.scene.grid); this.requestRender(); } break;
+      case "structure": if (this.rubber) { this.rubber.b = gridSnapPoint(world, this.scene.grid); this.requestRender(); } break;
+      case "table":
+        if (this.drag && this.drag.mode === "table") {
+          const g = gridSnapPoint(world, this.scene.grid);
+          this.rubber.b = g;
+          if (G.dist(this.drag.start, g) > this.tolWorld(6)) this.drag.moved = true;
+        }
+        this.requestRender();
+        break;
       case "room": case "area": case "road": this.requestRender(); break;
       case "measure": if (this.measure && !this.measure.done) { this.measure.b = world; this.measure.label = this.lenLabel(this.measure.a, this.measure.b); this.requestRender(); } break;
     }
@@ -291,18 +301,20 @@ class App {
     if (this.tool === "room") this.finishRoom();
     if (this.tool === "area") this.finishArea();
     if (this.tool === "road") this.finishRoadPath();
+    if (this.tool === "table") this.finishTablePolygon();
   }
 
   // ---- select tool ---------------------------------------------------------
   selectDown(world, scr, e) {
     const hit = hitTest(this.scene, world, this.tolWorld(7));
     if (hit) {
-      // node editing for flex track and roads
-      if (hit.kind === "flex" || hit.kind === "road") {
+      // vertex editing for flex track, roads and polygon benchwork
+      if (hit.kind === "flex" || hit.kind === "road" || (hit.kind === "table" && hit.points)) {
         const ni = this.flexNodeAt(hit, world);
         if (ni >= 0) {
           if (!this.selection.has(hit.id)) { this.selection = new Set([hit.id]); }
-          this.drag = { mode: "node", piece: hit, index: ni, pre: this.clone(), moved: false };
+          const arr = hit.nodes ? "nodes" : "points";
+          this.drag = { mode: "node", piece: hit, index: ni, arr, pre: this.clone(), moved: false };
           this.recomputeFree(hit.id);
           this.renderInspector(); this.requestRender(); return;
         }
@@ -337,7 +349,7 @@ class App {
         const snap = snapPointToConnector(world, this.freeConns, this.tolWorld(12));
         if (snap) np = { x: snap.x, y: snap.y };
       }
-      this.drag.piece.nodes[this.drag.index] = np;
+      this.drag.piece[this.drag.arr][this.drag.index] = np;
       this.requestRender(); return;
     }
     if (this.drag.mode === "move") {
@@ -362,7 +374,7 @@ class App {
             const g = gridSnapPoint({ x: p.x, y: p.y }, this.scene.grid);
             p.x = g.x; p.y = g.y;
           }
-        } else if (p && (p.kind === "table" || p.kind === "text")) {
+        } else if (p && (p.kind === "table" || p.kind === "text") && p.x != null) {
           const g = gridSnapPoint({ x: p.x, y: p.y }, this.scene.grid);
           p.x = g.x; p.y = g.y;
         }
@@ -387,8 +399,9 @@ class App {
 
   flexNodeAt(piece, world) {
     const tol = this.tolWorld(9);
-    for (let i = 0; i < piece.nodes.length; i++) {
-      if (G.dist(piece.nodes[i], world) <= tol) return i;
+    const verts = piece.nodes || piece.points || [];
+    for (let i = 0; i < verts.length; i++) {
+      if (G.dist(verts[i], world) <= tol) return i;
     }
     return -1;
   }
@@ -453,14 +466,39 @@ class App {
   }
 
   // ---- table tool ----------------------------------------------------------
-  tableDown(world) { const p = gridSnapPoint(world, this.scene.grid); this.rubber = { kind: "rect", a: p, b: p }; this.drag = { mode: "table" }; }
+  // Drag = rectangle. A plain click starts an arbitrary polygon (add corners,
+  // double-click / Enter to finish).
+  tableDown(world) {
+    const p = gridSnapPoint(world, this.scene.grid);
+    if (this.tablePoints.length) {
+      this.tablePoints.push(p);
+      this.setHint(`Benchwork: ${this.tablePoints.length} corner(s) · double-click to finish`);
+      this.requestRender();
+      return;
+    }
+    this.rubber = { kind: "rect", a: p, b: p };
+    this.drag = { mode: "table", start: p, moved: false };
+  }
   tableUp() {
-    if (!this.rubber) return;
-    const box = normBox(this.rubber.a, this.rubber.b);
-    const w = box.maxx - box.minx, h = box.maxy - box.miny;
-    this.rubber = null;
-    if (w > 5 && h > 5) this.mutate(() => this.scene.pieces.push(makeTable(box.minx, box.miny, w, h)));
+    if (!this.drag || this.drag.mode !== "table") return;
+    const moved = this.drag.moved, start = this.drag.start;
+    this.drag = null;
+    if (moved) {
+      const box = normBox(this.rubber.a, this.rubber.b);
+      const w = box.maxx - box.minx, h = box.maxy - box.miny;
+      this.rubber = null;
+      if (w > 5 && h > 5) this.mutate(() => this.scene.pieces.push(makeTable(box.minx, box.miny, w, h)));
+    } else {
+      // no drag → begin an arbitrary-polygon benchwork with this first corner
+      this.rubber = null;
+      this.tablePoints = [start];
+      this.setHint("Benchwork: 1 corner · click to add corners, double-click to finish");
+    }
     this.requestRender();
+  }
+  finishTablePolygon() {
+    if (this.tablePoints.length >= 3) { const pts = [...this.tablePoints]; this.mutate(() => this.scene.pieces.push(makeTablePoly(pts))); }
+    this.tablePoints = []; this.setHint(this.defaultHint()); this.requestRender();
   }
 
   // ---- room tool -----------------------------------------------------------
@@ -673,6 +711,7 @@ class App {
     for (const p of this.scene.pieces) {
       if (p.kind === "track") for (const c of worldConnectors(p)) grow(c.x, c.y);
       else if (p.kind === "flex") for (const n of p.nodes) grow(n.x, n.y);
+      else if (p.kind === "table" && p.points) for (const n of p.points) grow(n.x, n.y);
       else if (p.kind === "table" || p.kind === "structure") { grow(p.x, p.y); grow(p.x + p.w, p.y + p.h); }
       else if (p.kind === "room" || p.kind === "area") for (const n of p.points) grow(n.x, n.y);
       else if (p.kind === "road") for (const n of p.nodes) grow(n.x, n.y);
@@ -725,7 +764,7 @@ class App {
       case "]": this.rotateContext(15); break;
       case "0": this.fitView(); break;
       case "delete": case "backspace": e.preventDefault(); this.deleteSelection(); break;
-      case "enter": if (this.tool === "flex") this.finishFlex(); else if (this.tool === "room") this.finishRoom(); else if (this.tool === "area") this.finishArea(); else if (this.tool === "road") this.finishRoadPath(); break;
+      case "enter": if (this.tool === "flex") this.finishFlex(); else if (this.tool === "room") this.finishRoom(); else if (this.tool === "area") this.finishArea(); else if (this.tool === "road") this.finishRoadPath(); else if (this.tool === "table") this.finishTablePolygon(); break;
       case "escape": this.onEscape(); break;
     }
   }
@@ -746,6 +785,7 @@ class App {
     if (this.tool === "flex" && this.flexNodes.length) { this.flexNodes = []; this.requestRender(); return; }
     if (this.tool === "room" && this.roomPoints.length) { this.roomPoints = []; this.requestRender(); return; }
     if (this.tool === "area" && this.areaPoints.length) { this.areaPoints = []; this.requestRender(); return; }
+    if (this.tool === "table" && this.tablePoints.length) { this.tablePoints = []; this.requestRender(); return; }
     if (this.tool === "road" && this.roadNodes.length) { this.roadNodes = []; this.requestRender(); return; }
     if (this.measure) { this.measure = null; this.requestRender(); return; }
     if (this.selection.size) { this.selection.clear(); this.renderInspector(); this.requestRender(); return; }
