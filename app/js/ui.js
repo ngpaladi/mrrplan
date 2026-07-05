@@ -242,6 +242,10 @@ function renderPieceInspector(app, body, p) {
     } else {
       body.appendChild(el(`<p class="hint">Drag the round nodes to reshape this flex track. Its ends snap to open track ends.</p>`));
     }
+    body.appendChild(field(`Height (${unitShort(s.units)})`, input(String(displayGrid(p.elev || 0, s.units, ratio)), (v) => {
+      const n = parseFloat(v); if (isFinite(n)) app.mutate(() => { p.elev = toMm(n, s.units, ratio); });
+    }, "number")));
+    body.appendChild(checkbox("In tunnel (hidden track)", !!p.tunnel, (v) => app.mutate(() => { p.tunnel = v; })));
     body.appendChild(button("Duplicate", () => app.duplicatePiece(p), "btn-block"));
     body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
     return;
@@ -291,6 +295,9 @@ function renderPieceInspector(app, body, p) {
     body.appendChild(rangeField("Edge blend", p.blend != null ? p.blend : defFrac,
       (v) => { p.blend = v; app.requestRender(); },
       (v) => app.mutate(() => { p.blend = v; })));
+    body.appendChild(field("Contour lines (hill)", input(String(p.contours || 0), (v) => {
+      const n = Math.max(0, Math.min(8, Math.round(parseFloat(v) || 0))); app.mutate(() => { p.contours = n; });
+    }, "number")));
     body.appendChild(kv("Corners", String(p.points.length)));
     body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
     return;

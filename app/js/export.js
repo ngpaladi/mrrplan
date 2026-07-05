@@ -3,7 +3,7 @@
 import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
 import { render, lighten, darken, trackDims, roadStyle, computeBridgeSpans, resampleByLength, textFont } from "./render.js";
-import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS, ROAD_STYLES, pathCenterline } from "./model.js";
+import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS, ROAD_STYLES, pathCenterline, worldConnectors } from "./model.js";
 import { pointInPolygon } from "./hittest.js";
 
 // ---- Content bounds ----------------------------------------------------------
@@ -136,6 +136,7 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
       parts.push(`<path d="${d}" fill="${mat.fill}"${filterAttr}${edge}/>`);
       if (p.material === "forest") parts.push(forestTuftsSVG(p, box));
     }
+    if (p.contours) parts.push(contoursSVG(p, box));
   }
 
   // roads: kerb, surface, edge lines, centre markings (by style)
@@ -178,8 +179,25 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
 
   // track — three passes for continuity
   const tp = scene.pieces.filter((p) => p.kind === "track" || p.kind === "flex");
+  // hidden (tunnel) track: faint dashed centreline
+  for (const p of tp) {
+    if (!p.tunnel) continue;
+    const st = pieceStyle(p); const d = trackDims(st);
+    const pts = centerlinePolyline(p, 3);
+    const dd = pts.map((q, i) => `${i ? "L" : "M"}${fmt(q.x - box.minx)},${fmt(q.y - box.miny)}`).join(" ");
+    parts.push(`<path d="${dd}" fill="none" stroke="${st.rail}" stroke-opacity="0.45" stroke-width="${fmt(d.ballastTop * 0.5)}" stroke-dasharray="${fmt(d.ballastTop)} ${fmt(d.ballastTop * 0.8)}"/>`);
+  }
+  // drop shadows for raised track
+  for (const p of tp) {
+    if (p.tunnel || !p.elev) continue;
+    const st = pieceStyle(p); const d = trackDims(st);
+    const pts = centerlinePolyline(p, 3);
+    const off = Math.min(30, Math.max(6, Math.abs(p.elev) * 0.15));
+    parts.push(`<g transform="translate(${fmt(off * 0.5)},${fmt(off)})">${polyPath(pts, box, "rgba(20,15,10,0.28)", d.ballastToe, true)}</g>`);
+  }
   // ballast (to-scale widths)
   for (const p of tp) {
+    if (p.tunnel) continue;
     const st = pieceStyle(p); const d = trackDims(st);
     const pts = centerlinePolyline(p, 3);
     parts.push(polyPath(pts, box, lighten(st.ballast, 0.18), d.ballastToe, true));
@@ -187,11 +205,13 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
   }
   // ties
   for (const p of tp) {
+    if (p.tunnel) continue;
     const st = pieceStyle(p);
     parts.push(tiesSVG(p, st, box));
   }
   // rails
   for (const p of tp) {
+    if (p.tunnel) continue;
     const st = pieceStyle(p); const d = trackDims(st);
     const pts = centerlinePolyline(p, 3);
     const rw = Math.max(0.3, d.railHead);
@@ -201,6 +221,8 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
 
   // bridge sides (truss / girder) over the track
   for (const s of bridges) parts.push(bridgeSidesSVG(s, box));
+  // tunnel portals
+  parts.push(tunnelPortalsSVG(scene, box));
 
   // text — refined serif/sans with a soft light halo (no heavy outline)
   for (const p of scene.pieces) if (p.kind === "text") {
@@ -250,21 +272,19 @@ function bridgeSidesSVG(s, box) {
     out.push(offsetPath(pts, -half - d.tieLen * 0.12, box, "#3f4348", Math.max(0.8, d.tieLen * 0.07)));
     return out.join("");
   }
-  const panel = Math.max(d.tieLen * 2.4, 24), depth = d.tieLen * 0.42;
+  const panel = Math.max(d.tieLen * 2.0, 20);
   const samples = resampleByLength(pts, panel);
-  const chordW = fmt(Math.max(1.1, d.tieLen * 0.09));
-  for (const side of [1, -1]) {
-    const inner = samples.map((q) => ({ x: q.x + q.nx * side * half, y: q.y + q.ny * side * half }));
-    const outer = samples.map((q) => ({ x: q.x + q.nx * side * (half + depth), y: q.y + q.ny * side * (half + depth) }));
-    out.push(polyPath(outer, box, "#6b7178", Math.max(1.1, d.tieLen * 0.09), true));
-    out.push(polyPath(inner, box, "#6b7178", Math.max(1.1, d.tieLen * 0.09), true));
-    const web = [];
-    for (let i = 0; i < samples.length; i++) {
-      web.push(`M${fmt(inner[i].x - box.minx)},${fmt(inner[i].y - box.miny)}L${fmt(outer[i].x - box.minx)},${fmt(outer[i].y - box.miny)}`);
-      if (i < samples.length - 1) web.push(`M${fmt(inner[i].x - box.minx)},${fmt(inner[i].y - box.miny)}L${fmt(outer[i + 1].x - box.minx)},${fmt(outer[i + 1].y - box.miny)}`);
-    }
-    out.push(`<path d="${web.join("")}" fill="none" stroke="#6b7178" stroke-width="${chordW}"/>`);
+  const left = samples.map((q) => ({ x: q.x + q.nx * half, y: q.y + q.ny * half }));
+  const right = samples.map((q) => ({ x: q.x - q.nx * half, y: q.y - q.ny * half }));
+  out.push(polyPath(left, box, "#6b7178", Math.max(1.3, d.tieLen * 0.11), true));
+  out.push(polyPath(right, box, "#6b7178", Math.max(1.3, d.tieLen * 0.11), true));
+  const P = (p) => `${fmt(p.x - box.minx)},${fmt(p.y - box.miny)}`;
+  const web = [];
+  for (let i = 0; i < samples.length; i++) {
+    web.push(`M${P(left[i])}L${P(right[i])}`);
+    if (i < samples.length - 1) { web.push(`M${P(left[i])}L${P(right[i + 1])}`); web.push(`M${P(right[i])}L${P(left[i + 1])}`); }
   }
+  out.push(`<path d="${web.join("")}" fill="none" stroke="#7b828a" stroke-width="${fmt(Math.max(0.9, d.tieLen * 0.07))}"/>`);
   return out.join("");
 }
 
@@ -320,6 +340,35 @@ function forestTuftsSVG(area, box) {
     }
   }
   return circles.join("");
+}
+
+function contoursSVG(a, box) {
+  let cx = 0, cy = 0; for (const pt of a.points) { cx += pt.x; cy += pt.y; } cx /= a.points.length; cy /= a.points.length;
+  const rings = [];
+  for (let k = 1; k <= a.contours; k++) {
+    const fr = 1 - k / (a.contours + 1);
+    rings.push(a.points.map((pt, i) => `${i ? "L" : "M"}${fmt(cx + (pt.x - cx) * fr - box.minx)},${fmt(cy + (pt.y - cy) * fr - box.miny)}`).join(" ") + " Z");
+  }
+  return `<path d="${rings.join(" ")}" fill="none" stroke="rgba(90,70,42,0.4)" stroke-width="1.2"/>`;
+}
+
+function tunnelPortalsSVG(scene, box) {
+  const track = scene.pieces.filter((p) => p.kind === "track" || p.kind === "flex");
+  const tun = [], day = [];
+  for (const p of track) { const st = pieceStyle(p); for (const c of worldConnectors(p)) (p.tunnel ? tun : day).push({ x: c.x, y: c.y, a: c.a, st }); }
+  if (!tun.length) return "";
+  const out = [];
+  for (const t of tun) {
+    if (!day.some((dn) => Math.hypot(t.x - dn.x, t.y - dn.y) <= 2)) continue;
+    const d = trackDims(t.st);
+    const across = Math.max(6, d.ballastToe * 1.5), depth = Math.max(3, d.ballastToe * 0.42), open = Math.max(3, d.ballastTop);
+    out.push(
+      `<g transform="translate(${fmt(t.x - box.minx)},${fmt(t.y - box.miny)}) rotate(${fmt(t.a)})">` +
+      `<rect x="${fmt(-depth / 2)}" y="${fmt(-across / 2)}" width="${fmt(depth)}" height="${fmt(across)}" rx="2" fill="#5a534c"/>` +
+      `<rect x="${fmt(-depth / 2)}" y="${fmt(-open / 2)}" width="${fmt(depth)}" height="${fmt(open)}" rx="1.5" fill="#26231f"/></g>`
+    );
+  }
+  return out.join("");
 }
 
 function fmt(n) { return Math.round(n * 100) / 100; }

@@ -73,6 +73,7 @@ export function render(ctx, view) {
   drawBridgeDecks(ctx, cam, bridges);
   drawTrackLayers(ctx, cam, scene.pieces, view);
   drawBridgeSides(ctx, cam, bridges);
+  drawTunnelPortals(ctx, cam, scene);
 
   for (const p of scene.pieces) if (p.kind === "text") drawText(ctx, cam, p, view);
 
@@ -267,6 +268,22 @@ function drawArea(ctx, cam, a, view) {
   }
 
   if (a.material === "forest") { path(); drawForestTufts(ctx, cam, a); }
+  if (a.contours) drawContours(ctx, sp, cx, cy, a.contours);
+  ctx.restore();
+}
+
+// Topographic contour rings (inset toward the centroid) to suggest a hill.
+function drawContours(ctx, sp, cx, cy, n) {
+  ctx.save();
+  ctx.filter = "none";
+  ctx.strokeStyle = "rgba(90,70,42,0.4)"; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.lineJoin = "round";
+  for (let k = 1; k <= n; k++) {
+    const fr = 1 - k / (n + 1);
+    ctx.beginPath();
+    sp.forEach((s, i) => { const x = cx + (s.x - cx) * fr, y = cy + (s.y - cy) * fr; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.closePath(); ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -356,32 +373,40 @@ export function computeBridgeSpans(scene) {
   for (const p of scene.pieces) {
     if (p.kind !== "track" && p.kind !== "flex") continue;
     const st = pieceStyle(p);
-    const pts = centerlinePolyline(p, 12);
-    let run = null, area = -1;
-    const flush = () => {
-      if (run && run.length >= 2) {
-        const style = waters[area].bridge || def;
-        if (style !== "none") spans.push({ points: extendSpan(run, trackDims(st).tieLen * 0.9), style, st });
+    const tie = trackDims(st).tieLen;
+    const pts = centerlinePolyline(p, 10);
+    const inside = pts.map((pt) => {
+      for (let i = 0; i < waters.length; i++) if (pointInPolygon(pt, waters[i].points)) return i;
+      return -1;
+    });
+    let i = 0;
+    while (i < pts.length) {
+      if (inside[i] < 0) { i++; continue; }
+      const area = inside[i];
+      let j = i;
+      while (j + 1 < pts.length && inside[j + 1] === area) j++;
+      const style = waters[area].bridge || def;
+      if (style !== "none" && j > i) {
+        // Extend to the shore only where the track truly enters/leaves the water
+        // (a big abutment); at a mid-water piece boundary keep it flush so the
+        // deck stays continuous all the way across the pond.
+        const shore = Math.max(24, tie * 1.8);
+        const extStart = i > 0 ? shore : tie * 0.15;
+        const extEnd = j < pts.length - 1 ? shore : tie * 0.15;
+        spans.push({ points: extendSpan(pts.slice(i, j + 1), extStart, extEnd), style, st });
       }
-      run = null; area = -1;
-    };
-    for (const pt of pts) {
-      let wi = -1;
-      for (let i = 0; i < waters.length; i++) { if (pointInPolygon(pt, waters[i].points)) { wi = i; break; } }
-      if (wi >= 0) { if (run && wi === area) run.push(pt); else { flush(); run = [pt]; area = wi; } }
-      else flush();
+      i = j + 1;
     }
-    flush();
   }
   return spans;
 }
 
-function extendSpan(pts, ext) {
+function extendSpan(pts, extStart, extEnd) {
   if (pts.length < 2) return pts;
   const t0 = G.norm(G.sub(pts[0], pts[1]));
   const tN = G.norm(G.sub(pts[pts.length - 1], pts[pts.length - 2]));
-  return [{ x: pts[0].x + t0.x * ext, y: pts[0].y + t0.y * ext }, ...pts,
-    { x: pts[pts.length - 1].x + tN.x * ext, y: pts[pts.length - 1].y + tN.y * ext }];
+  return [{ x: pts[0].x + t0.x * extStart, y: pts[0].y + t0.y * extStart }, ...pts,
+    { x: pts[pts.length - 1].x + tN.x * extEnd, y: pts[pts.length - 1].y + tN.y * extEnd }];
 }
 
 function drawBridgeDecks(ctx, cam, spans) {
@@ -417,30 +442,33 @@ function drawGirder(ctx, cam, pts, half, d) {
   strokeOffsetPolyline(ctx, cam, pts, -half - d.tieLen * 0.12);
 }
 
+// Through-truss seen from above: two side chords + top lateral bracing
+// (transverse members and X-braces spanning across over the track).
 function drawTruss(ctx, cam, pts, half, d) {
-  const panel = Math.max(d.tieLen * 2.4, 24);
-  const depth = d.tieLen * 0.42;
+  const panel = Math.max(d.tieLen * 2.0, 20);
   const samples = resampleByLength(pts, panel);
   if (samples.length < 2) return drawGirder(ctx, cam, pts, half, d);
+  const left = samples.map((s) => ({ x: s.x + s.nx * half, y: s.y + s.ny * half }));
+  const right = samples.map((s) => ({ x: s.x - s.nx * half, y: s.y - s.ny * half }));
   ctx.strokeStyle = "#6b7178"; ctx.lineCap = "round"; ctx.lineJoin = "round";
-  for (const side of [1, -1]) {
-    const inner = samples.map((s) => ({ x: s.x + s.nx * side * half, y: s.y + s.ny * side * half }));
-    const outer = samples.map((s) => ({ x: s.x + s.nx * side * (half + depth), y: s.y + s.ny * side * (half + depth) }));
-    ctx.lineWidth = Math.max(1.1, d.tieLen * 0.09 * cam.zoom);
-    strokePolyline(ctx, cam, outer);
-    strokePolyline(ctx, cam, inner);
-    ctx.lineWidth = Math.max(0.8, d.tieLen * 0.06 * cam.zoom);
-    ctx.beginPath();
-    for (let i = 0; i < samples.length; i++) {
-      const io = Cam.toScreen(cam, inner[i]), oo = Cam.toScreen(cam, outer[i]);
-      ctx.moveTo(io.x, io.y); ctx.lineTo(oo.x, oo.y);            // vertical post
-      if (i < samples.length - 1) {                              // diagonal web
-        const on = Cam.toScreen(cam, outer[i + 1]);
-        ctx.moveTo(io.x, io.y); ctx.lineTo(on.x, on.y);
-      }
+  // side chords
+  ctx.lineWidth = Math.max(1.3, d.tieLen * 0.11 * cam.zoom);
+  strokePolyline(ctx, cam, left);
+  strokePolyline(ctx, cam, right);
+  // top lateral bracing across the deck
+  ctx.strokeStyle = "#7b828a";
+  ctx.lineWidth = Math.max(0.9, d.tieLen * 0.07 * cam.zoom);
+  ctx.beginPath();
+  for (let i = 0; i < samples.length; i++) {
+    const l = Cam.toScreen(cam, left[i]), r = Cam.toScreen(cam, right[i]);
+    ctx.moveTo(l.x, l.y); ctx.lineTo(r.x, r.y);                 // transverse strut
+    if (i < samples.length - 1) {                               // X cross-bracing
+      const l2 = Cam.toScreen(cam, left[i + 1]), r2 = Cam.toScreen(cam, right[i + 1]);
+      ctx.moveTo(l.x, l.y); ctx.lineTo(r2.x, r2.y);
+      ctx.moveTo(r.x, r.y); ctx.lineTo(l2.x, l2.y);
     }
-    ctx.stroke();
   }
+  ctx.stroke();
 }
 
 // Resample a polyline to even arc-length spacing, returning position + unit normal.
@@ -463,6 +491,44 @@ export function resampleByLength(pts, spacing) {
   const tL = G.norm(G.sub(pts[n - 1], pts[n - 2]));
   out.push({ x: pts[n - 1].x, y: pts[n - 1].y, nx: -tL.y, ny: tL.x });
   return out;
+}
+
+// Tunnel portals: a stone facing wherever hidden track meets daylight track.
+function tunnelPortals(scene) {
+  const track = scene.pieces.filter((p) => p.kind === "track" || p.kind === "flex");
+  const tunnelConns = [], dayConns = [];
+  for (const p of track) {
+    const st = pieceStyle(p);
+    for (const c of worldConnectors(p)) (p.tunnel ? tunnelConns : dayConns).push({ x: c.x, y: c.y, a: c.a, st });
+  }
+  if (!tunnelConns.length) return [];
+  const portals = [];
+  for (const t of tunnelConns) {
+    for (const dn of dayConns) {
+      if (Math.hypot(t.x - dn.x, t.y - dn.y) <= 2) { portals.push(t); break; }
+    }
+  }
+  return portals;
+}
+
+function drawTunnelPortals(ctx, cam, scene) {
+  const portals = tunnelPortals(scene);
+  if (!portals.length) return;
+  ctx.save();
+  for (const p of portals) {
+    const d = trackDims(p.st);
+    const s = Cam.toScreen(cam, p);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(p.a * G.DEG);
+    const across = Math.max(6, d.ballastToe * 1.5 * cam.zoom);
+    const depth = Math.max(3, d.ballastToe * 0.42 * cam.zoom);
+    ctx.fillStyle = "#5a534c";
+    roundRect(ctx, -depth / 2, -across / 2, depth, across, 2); ctx.fill();
+    ctx.fillStyle = "#26231f";
+    const opening = Math.max(3, d.ballastTop * cam.zoom);
+    roundRect(ctx, -depth / 2, -opening / 2, depth, opening, 1.5); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function drawStructure(ctx, cam, b, view) {
@@ -547,10 +613,34 @@ export function trackDims(st) {
 }
 
 function drawTrackLayers(ctx, cam, pieces, view) {
-  const tp = trackPieces(pieces);
+  const all = trackPieces(pieces);
+  const tp = all.filter((p) => !p.tunnel);
+  const tun = all.filter((p) => p.tunnel);
   const z = cam.zoom;
   const showTies = z > 0.18;
   const showRails = z > 0.05;
+
+  // Hidden (tunnel) track: faint dashed centreline, drawn beneath.
+  if (tun.length) {
+    ctx.save(); ctx.setLineDash([9, 7]); ctx.lineCap = "butt";
+    for (const p of tun) {
+      const st = pieceStyle(p); const d = trackDims(st);
+      strokePiece(ctx, cam, p, rgba(st.rail, 0.45), Math.max(1.5, d.ballastTop * 0.5 * z));
+    }
+    ctx.setLineDash([]); ctx.restore();
+  }
+
+  // Drop shadows for raised track (grades / embankments / bridge approaches).
+  ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const p of tp) {
+    if (!p.elev) continue;
+    const st = pieceStyle(p); const d = trackDims(st);
+    const off = Math.min(16, Math.max(2, Math.abs(p.elev) * 0.035 * z + 2));
+    ctx.save(); ctx.translate(off * 0.5, off);
+    strokePiece(ctx, cam, p, "rgba(20,15,10,0.28)", Math.max(2.5, d.ballastToe * z));
+    ctx.restore();
+  }
+  ctx.restore();
 
   // Pass 1: ballast shoulder + core (to-scale widths).
   ctx.lineCap = "round"; ctx.lineJoin = "round";

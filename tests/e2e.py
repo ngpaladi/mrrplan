@@ -278,6 +278,34 @@ def main():
                 return document.getElementById('inspectorBody').innerText; }""")
             check("radius shown in inches", "Radius" in rad and "″" in rad, rad[:120])
 
+            # 22. Click-cycling reaches pieces on lower layers
+            cyc = page.evaluate("""() => { const a=window.app, lib=window.__lib; a.newLayout(); a.scene.units='mm';
+                a.scene.pieces.push({id:'w',kind:'area',material:'water',points:[{x:-300,y:-300},{x:300,y:-300},{x:300,y:300},{x:-300,y:300}]});
+                const s=lib.systems.find(x=>x.id==='kato-ho-unitrack').parts.find(y=>y.name.includes('Straight 246')).id;
+                a.selectPart(s); a.placeMove({x:-400,y:0}); a.placeDown({x:-400,y:0}); a.appendChain(s);
+                a.setTool('select'); a._lastClickScr=null;
+                const scr={x:600,y:400}, world={x:0,y:0};
+                a.selectDown(world, scr, {shiftKey:false, altKey:false}); const first=[...a.selection][0];
+                a.selectDown(world, scr, {shiftKey:false, altKey:false}); const second=[...a.selection][0];
+                return { differ:first!==second }; }""")
+            check("click-cycling reaches lower layers", cyc["differ"], str(cyc))
+
+            # 23. Tunnel (hidden track + portal), contours and elevation in export
+            elev = page.evaluate("""() => { const a=window.app, lib=window.__lib; a.newLayout(); a.scene.units='in';
+                a.scene.pieces.push({id:'m',kind:'area',material:'forest',points:[{x:-300,y:-300},{x:300,y:-300},{x:300,y:300},{x:-300,y:300}], contours:4});
+                const s=lib.systems.find(x=>x.id==='atlas-ho-code100').parts.find(y=>y.name.includes('Straight 9')).id;
+                a.selectPart(s); a.placeMove({x:-900,y:0}); a.placeDown({x:-900,y:0});
+                for(let i=0;i<8;i++) a.appendChain(s);
+                const tr=a.scene.pieces.filter(p=>p.kind==='track');
+                tr.forEach((p,i)=>{ if(i>=3&&i<=5) p.tunnel=true; if(i===1) p.elev=1200; });
+                const svg=window.mrr.exportSVG(a.scene,{});
+                return { tunnel: svg.includes('stroke-dasharray'), portal: svg.includes('#5a534c'),
+                         contour: svg.includes('rgba(90,70,42'), shadow: svg.includes('rgba(20,15,10') }; }""")
+            check("tunnel hidden track in export", elev["tunnel"], str(elev))
+            check("tunnel portal in export", elev["portal"], str(elev))
+            check("scenery contours in export", elev["contour"], str(elev))
+            check("track elevation shadow in export", elev["shadow"], str(elev))
+
             # Final console-error sweep
             check("no console errors during the whole session", not console_errors, "; ".join(console_errors[:5]))
 

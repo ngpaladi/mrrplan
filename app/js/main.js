@@ -8,7 +8,7 @@ import {
   worldConnectors, freeConnectors, flexCenterline, findPiece, pieceLength, uid, MATERIALS, ROAD_STYLES,
 } from "./model.js";
 import { render } from "./render.js";
-import { hitTest, hitBox, hitPiece } from "./hittest.js";
+import { hitTest, hitTestAll, hitBox, hitPiece } from "./hittest.js";
 import { gridSnapPoint, snapTrackPiece, snapPointToConnector, alignTransform } from "./snap.js";
 import { formatLength } from "./units.js";
 import { buildLibrary, renderInspector } from "./ui.js";
@@ -196,7 +196,7 @@ class App {
 
   defaultHint() {
     switch (this.tool) {
-      case "select": return "Click to select · drag to move · Del to delete";
+      case "select": return "Click to select · click again / Alt-click for lower layers · drag to move · Del to delete";
       case "place": return this.selectedPartId ? "Click to lay track · R rotate · M mirror · Esc to stop" : "Pick a part from the library ▸";
       case "flex": return "Click to add points · double-click to finish · Esc to cancel";
       case "table": return "Drag a rectangle · or click corners for any shape (double-click to finish)";
@@ -324,8 +324,26 @@ class App {
   }
 
   // ---- select tool ---------------------------------------------------------
+  // Pick from the stack of overlapping pieces. Clicking the same spot again (or
+  // Alt-clicking) steps down to the next layer, so you can reach things buried
+  // under scenery or track.
+  pickCandidate(cands, scr, e) {
+    if (!cands.length) { this._lastClickScr = scr; return null; }
+    const near = this._lastClickScr && Math.hypot(scr.x - this._lastClickScr.x, scr.y - this._lastClickScr.y) < 6;
+    this._lastClickScr = scr;
+    if (!e.shiftKey && (near || e.altKey) && this.selection.size === 1) {
+      const idx = cands.findIndex((p) => p.id === [...this.selection][0]);
+      if (idx >= 0) return cands[(idx + 1) % cands.length];
+    }
+    return cands[0];
+  }
+
   selectDown(world, scr, e) {
-    const hit = hitTest(this.scene, world, this.tolWorld(7));
+    const cands = hitTestAll(this.scene, world, this.tolWorld(7));
+    const hit = this.pickCandidate(cands, scr, e);
+    this.setHint(cands.length > 1
+      ? `${cands.length} items here · click again or Alt-click to reach lower layers`
+      : this.defaultHint());
     if (hit) {
       // vertex editing for flex track, roads and polygon benchwork
       if (hit.kind === "flex" || hit.kind === "road" || (hit.kind === "table" && hit.points)) {

@@ -16,6 +16,19 @@ export function hitTest(scene, world, worldTol) {
   return null;
 }
 
+// All pieces under a world point, topmost-first (same z-order as hitTest).
+export function hitTestAll(scene, world, worldTol) {
+  const out = [];
+  for (const kind of ["text", "track", "flex", "structure", "road", "table", "area", "room"]) {
+    for (let i = scene.pieces.length - 1; i >= 0; i--) {
+      const p = scene.pieces[i];
+      if (p.kind !== kind) continue;
+      if (hitPiece(p, world, worldTol)) out.push(p);
+    }
+  }
+  return out;
+}
+
 export function hitPiece(p, world, worldTol) {
   if (p.kind === "track" || p.kind === "flex") {
     const tol = Math.max(worldTol, (pieceStyle(p).gauge || 16.5) * 1.1);

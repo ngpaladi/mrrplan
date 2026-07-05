@@ -44,7 +44,13 @@ your benchwork and room, add scenery and buildings, and export a
   (paved, highway, city, gravel, dirt) with proper lane markings; and building
   footprints — for artful, magazine-style plans.
 - **Bridges** — wherever track crosses water a bridge is drawn automatically,
-  selectable as **truss or girder** (per water body or a scene-wide default).
+  spanning the whole crossing, selectable as **truss or girder** (per water body
+  or a scene-wide default).
+- **Elevation, tunnels & terrain** — give track a **height**, mark it as a
+  **tunnel** (hidden dashed track with stone portals), and add **contour lines**
+  to scenery to shape hills.
+- **Easy layer selection** — click again at the same spot (or **Alt-click**) to
+  cycle down through overlapping pieces and grab what's underneath.
 - **Close gaps** — bridge nearby open track ends with an exact flex piece in one
   click, to close a loop or passing siding.
 - **Built-in examples** — load a ready-made scenic oval, N-scale branch, or HO
