@@ -121,3 +121,42 @@ name = "Crossing 19°"
 type = "crossing"
 length_mm = 175.0
 cross_angle_deg = 19.0
+
+[[parts]]
+sku = "948-83026"
+name = "Wye Turnout"
+type = "wye"
+radius_mm = 762.0
+angle_deg = 11.3
+
+[[parts]]
+sku = "948-83100"
+name = "Double Crossover (2\" spacing)"
+type = "doublecrossover"
+length_mm = 356.0
+spacing_mm = 50.8
+
+[[parts]]
+sku = "948-83090"
+name = "Double Slip (19°)"
+type = "crossing"
+length_mm = 200.0
+cross_angle_deg = 19.0
+
+[[parts]]
+sku = "948-83030"
+name = "Turnout #10 Left"
+type = "turnout"
+hand = "left"
+length_mm = 356.0
+radius_mm = 2900.0
+angle_deg = 5.7
+
+[[parts]]
+sku = "948-83031"
+name = "Turnout #10 Right"
+type = "turnout"
+hand = "right"
+length_mm = 356.0
+radius_mm = 2900.0
+angle_deg = 5.7

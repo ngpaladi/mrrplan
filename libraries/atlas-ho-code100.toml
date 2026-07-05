@@ -116,3 +116,49 @@ name = "Crossing 90°"
 type = "crossing"
 length_mm = 100.0
 cross_angle_deg = 90.0
+
+[[parts]]
+sku = "63"
+name = "Crossing 19°"
+type = "crossing"
+length_mm = 175.0
+cross_angle_deg = 19.0
+
+[[parts]]
+sku = "158"
+name = 'Curve 24" R, 30°'
+type = "curve"
+radius_mm = 609.6
+angle_deg = 30.0
+
+[[parts]]
+sku = "821"
+name = 'Snap-Track Curve 15" R, 30°'
+type = "curve"
+radius_mm = 381.0
+angle_deg = 30.0
+
+[[parts]]
+sku = "567"
+name = "Custom-Line #8 Left"
+type = "turnout"
+hand = "left"
+length_mm = 297.0
+radius_mm = 1854.0
+angle_deg = 7.1
+
+[[parts]]
+sku = "568"
+name = "Custom-Line #8 Right"
+type = "turnout"
+hand = "right"
+length_mm = 297.0
+radius_mm = 1854.0
+angle_deg = 7.1
+
+[[parts]]
+sku = "565"
+name = "Custom-Line Wye Turnout"
+type = "wye"
+radius_mm = 686.0
+angle_deg = 12.0

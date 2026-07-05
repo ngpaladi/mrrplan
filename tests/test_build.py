@@ -25,10 +25,12 @@ def test_bundle_shape():
     # every part carries the fields the geometry engine needs
     for sys_ in data["systems"]:
         for p in sys_["parts"]:
-            assert p["type"] in {"straight", "curve", "turnout", "crossing", "flex"}
+            assert p["type"] in {"straight", "curve", "turnout", "wye", "crossing", "doublecrossover", "flex"}
             assert p["gauge_mm"] > 0
-            if p["type"] in ("curve", "turnout"):
+            if p["type"] in ("curve", "turnout", "wye"):
                 assert p["radius_mm"] > 0 and p["angle_deg"] > 0
+            if p["type"] == "doublecrossover":
+                assert p["length_mm"] > 0 and p["spacing_mm"] > 0
 
 
 if __name__ == "__main__":

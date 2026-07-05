@@ -1,7 +1,7 @@
 // model.js — the scene graph: pieces, world-space geometry, connections.
 
 import * as G from "./geometry.js";
-import { getPart, partGeometry, partStyle, geomLength } from "./library.js";
+import { getPart, partGeometry, partStyle, geomLength, scaleRatio } from "./library.js";
 
 let COUNTER = 1;
 export function uid(prefix = "p") {
@@ -35,6 +35,7 @@ export function makeFlex(partId, nodes) {
     nodes: nodes.map((n) => ({ x: n.x, y: n.y })),
     gauge_mm: part ? part.gauge_mm : 16.5,
     stock_mm: part ? part.length_mm : 914,
+    scale: part ? part.scale : "HO",
   };
 }
 
@@ -166,10 +167,10 @@ export function pieceLength(piece) {
 
 export function pieceStyle(piece) {
   if (piece.kind === "flex") {
-    return { ballast: "#6b665c", rail: "#43423d", tie: "#544f47", gauge: piece.gauge_mm, roadbed: false, code: 83 };
+    return { ballast: "#6b665c", rail: "#43423d", tie: "#544f47", gauge: piece.gauge_mm, roadbed: false, code: 83, ratio: scaleRatio(piece.scale || "HO") };
   }
   const part = getPart(piece.partId);
-  return part ? partStyle(part) : { ballast: "#6b665c", rail: "#43423d", tie: "#544f47", gauge: 16.5, roadbed: false, code: 83 };
+  return part ? partStyle(part) : { ballast: "#6b665c", rail: "#43423d", tie: "#544f47", gauge: 16.5, roadbed: false, code: 83, ratio: 87.1 };
 }
 
 // ---- Connections & free connectors ------------------------------------------

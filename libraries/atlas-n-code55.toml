@@ -71,3 +71,35 @@ hand = "right"
 length_mm = 216.0
 radius_mm = 2300.0
 angle_deg = 5.7
+
+[[parts]]
+sku = "2058"
+name = "Wye Turnout"
+type = "wye"
+radius_mm = 660.0
+angle_deg = 11.3
+
+[[parts]]
+sku = "2060"
+name = "Curved Turnout Left (24\"/28\")"
+type = "turnout"
+hand = "left"
+length_mm = 180.0
+radius_mm = 609.6
+angle_deg = 22.0
+
+[[parts]]
+sku = "2061"
+name = "Curved Turnout Right (24\"/28\")"
+type = "turnout"
+hand = "right"
+length_mm = 180.0
+radius_mm = 609.6
+angle_deg = 22.0
+
+[[parts]]
+sku = "2062"
+name = "Crossing 19°"
+type = "crossing"
+length_mm = 120.0
+cross_angle_deg = 19.0

@@ -38,7 +38,9 @@ All parts need `sku`, `name` and `type`. A part may override `scale`,
 | `flex` | `length_mm` (stock length; drawn freeform) |
 | `curve` | `radius_mm`, `angle_deg` |
 | `turnout` | `hand` (`left`/`right`), `length_mm` (straight route), `radius_mm` + `angle_deg` (diverging route) |
-| `crossing` | `length_mm`, `cross_angle_deg` |
+| `wye` | `radius_mm`, `angle_deg` (both legs diverge symmetrically) |
+| `crossing` | `length_mm`, `cross_angle_deg` (also used for slips) |
+| `doublecrossover` | `length_mm`, `spacing_mm` (centre-to-centre track spacing) |
 
 **Geometry conventions**
 

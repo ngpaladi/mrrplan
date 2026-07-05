@@ -2,7 +2,7 @@
 
 import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
-import { render, lighten } from "./render.js";
+import { render, lighten, trackDims } from "./render.js";
 import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS, pathCenterline } from "./model.js";
 import { pointInPolygon } from "./hittest.js";
 
@@ -130,12 +130,12 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
 
   // track — three passes for continuity
   const tp = scene.pieces.filter((p) => p.kind === "track" || p.kind === "flex");
-  // ballast
+  // ballast (to-scale widths)
   for (const p of tp) {
-    const st = pieceStyle(p);
+    const st = pieceStyle(p); const d = trackDims(st);
     const pts = centerlinePolyline(p, 3);
-    parts.push(polyPath(pts, box, lighten(st.ballast, 0.18), st.gauge * (st.roadbed ? 2.6 : 2.0), true));
-    parts.push(polyPath(pts, box, st.ballast, st.gauge * (st.roadbed ? 2.0 : 1.55), true));
+    parts.push(polyPath(pts, box, lighten(st.ballast, 0.18), d.ballastToe, true));
+    parts.push(polyPath(pts, box, st.ballast, d.ballastTop, true));
   }
   // ties
   for (const p of tp) {
@@ -144,9 +144,9 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
   }
   // rails
   for (const p of tp) {
-    const st = pieceStyle(p);
+    const st = pieceStyle(p); const d = trackDims(st);
     const pts = centerlinePolyline(p, 3);
-    const rw = Math.max(0.4, (st.code / 1000) * 25.4 * 0.9);
+    const rw = Math.max(0.3, d.railHead);
     parts.push(offsetPath(pts, st.gauge / 2, box, st.rail, rw));
     parts.push(offsetPath(pts, -st.gauge / 2, box, st.rail, rw));
   }
@@ -188,9 +188,10 @@ function offsetPath(pts, off, box, color, width) {
 function tiesSVG(piece, st, box) {
   const pts = centerlinePolyline(piece, 3);
   if (pts.length < 2) return "";
-  const spacing = Math.max(st.gauge * 0.45, 4);
-  const half = st.gauge * 0.75;
-  const width = st.gauge * 0.34;
+  const d = trackDims(st);
+  const spacing = d.tieSpacing;
+  const half = d.tieLen / 2;
+  const width = d.tieWidth;
   const lines = [];
   let acc = 0;
   for (let i = 1; i < pts.length; i++) {

@@ -17,10 +17,15 @@ your benchwork and room, add scenery and buildings, and export a
 
 ## ✨ Features
 
-- **Real track libraries** — Kato Unitrack, Atlas Snap-Track / Custom-Line
-  (code 55/80/83/100), Peco Streamline, Walthers/Shinohara, Micro Engineering
-  flex, plus generic flex for every scale. Defined in easy-to-edit
-  [`libraries/*.toml`](libraries/) so more can be added in a pull request.
+- **Real track libraries** — ~190 parts: Kato Unitrack, Atlas Snap-Track /
+  Custom-Line (code 55/80/83/100), Peco Streamline, Walthers/Shinohara, Micro
+  Engineering flex, plus generic flex for every scale. Straights, curves,
+  turnouts, **wye turnouts, double crossovers**, crossings, slips and flex.
+  Defined in easy-to-edit [`libraries/*.toml`](libraries/) so more can be added
+  in a pull request.
+- **Drawn to scale** — ballast, ties and rail spacing are computed from real
+  prototype dimensions ÷ the model scale ratio, so N track is correctly narrower
+  than HO, and exports print true to scale.
 - **Snapping** — track ends snap together automatically (position **and** angle),
   so laid track is always geometrically connected. Ends glow green when they mate.
 - **Flex track** — draw smooth, freeform track with live length read-out; its

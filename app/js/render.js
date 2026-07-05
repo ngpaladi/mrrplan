@@ -318,9 +318,31 @@ function drawText(ctx, cam, t, view) {
 }
 
 // ---- Track (multi-pass for continuous look) ---------------------------------
+// All track dimensions are derived from real prototype sizes divided by the
+// model scale ratio, so the drawn width is genuinely to scale in every scale.
 
-function trackPieces(pieces) {
-  return pieces.filter((p) => p.kind === "track" || p.kind === "flex");
+const PROTO = {
+  tieLen: 2600,     // ~8'6" cross-tie length (mm, prototype)
+  tieWidth: 230,    // ~9" tie width
+  tieSpacing: 530,  // ~21" tie centre spacing
+  ballastTop: 3050, // ballast crib/top ~10 ft
+  ballastToe: 4400, // ballast shoulder toe ~14.5 ft
+  railHead: 70,     // rail head width ~2.75"
+};
+
+// To-scale track dimensions (mm, model) for a piece style.
+export function trackDims(st) {
+  const ratio = st.ratio || 87.1;
+  // Keep sane relative to gauge so narrow gauge doesn't get over-long ties.
+  const tieLen = Math.min(PROTO.tieLen / ratio, st.gauge * 2.3);
+  return {
+    tieLen,
+    tieWidth: Math.min(PROTO.tieWidth / ratio, tieLen * 0.16),
+    tieSpacing: Math.max(PROTO.tieSpacing / ratio, tieLen * 0.28),
+    ballastTop: Math.max(tieLen * 1.06, PROTO.ballastTop / ratio),
+    ballastToe: Math.max(tieLen * (st.roadbed ? 1.5 : 1.28), PROTO.ballastToe / ratio),
+    railHead: Math.max(PROTO.railHead / ratio, (st.code || 83) / 1000 * 25.4 * 0.7),
+  };
 }
 
 function drawTrackLayers(ctx, cam, pieces, view) {
@@ -329,19 +351,15 @@ function drawTrackLayers(ctx, cam, pieces, view) {
   const showTies = z > 0.18;
   const showRails = z > 0.05;
 
-  // Pass 1: ballast shoulder + core
+  // Pass 1: ballast shoulder + core (to-scale widths).
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   for (const p of tp) {
-    const st = pieceStyle(p);
-    const gauge = st.gauge;
-    const shoulderW = Math.max(2.5, gauge * (st.roadbed ? 2.6 : 2.0) * z);
-    strokePiece(ctx, cam, p, lighten(st.ballast, 0.18), shoulderW);
+    const st = pieceStyle(p); const d = trackDims(st);
+    strokePiece(ctx, cam, p, lighten(st.ballast, 0.18), Math.max(2.5, d.ballastToe * z));
   }
   for (const p of tp) {
-    const st = pieceStyle(p);
-    const gauge = st.gauge;
-    const coreW = Math.max(2, gauge * (st.roadbed ? 2.0 : 1.55) * z);
-    strokePiece(ctx, cam, p, st.ballast, coreW);
+    const st = pieceStyle(p); const d = trackDims(st);
+    strokePiece(ctx, cam, p, st.ballast, Math.max(2, d.ballastTop * z));
   }
 
   // Pass 2: ties
@@ -355,23 +373,20 @@ function drawTrackLayers(ctx, cam, pieces, view) {
   // Pass 3: rails (two offset lines) with a subtle metallic highlight.
   if (showRails) {
     for (const p of tp) {
-      const st = pieceStyle(p);
-      const railW = Math.max(0.8, Math.min(3.2, gaugeRailWidth(st.code) * z * 20));
-      drawRails(ctx, cam, p, st, railW, st.rail);
+      const st = pieceStyle(p); const d = trackDims(st);
+      drawRails(ctx, cam, p, st, Math.max(0.7, Math.min(3.4, d.railHead * z * 2.2)), st.rail);
     }
     if (z > 0.5) {
       for (const p of tp) {
-        const st = pieceStyle(p);
-        const railW = Math.max(0.8, Math.min(3.2, gaugeRailWidth(st.code) * z * 20));
-        drawRails(ctx, cam, p, st, railW * 0.42, lighten(st.rail, 0.4));
+        const st = pieceStyle(p); const d = trackDims(st);
+        drawRails(ctx, cam, p, st, Math.max(0.7, Math.min(3.4, d.railHead * z * 2.2)) * 0.42, lighten(st.rail, 0.4));
       }
     }
   }
 }
 
-function gaugeRailWidth(code) {
-  // rail code ~ thousandths of an inch height; map to a mm-ish visual width.
-  return (code || 83) / 1000 * 25.4 * 0.9;
+function trackPieces(pieces) {
+  return pieces.filter((p) => p.kind === "track" || p.kind === "flex");
 }
 
 // Stroke a piece's centreline as a single colour/width (ballast passes).
@@ -469,11 +484,11 @@ function strokeOffsetPolyline(ctx, cam, pts, off) {
 function drawTies(ctx, cam, piece, st) {
   const pts = centerlinePolyline(piece, 3);
   if (pts.length < 2) return;
-  const spacing = Math.max(st.gauge * 0.45, 4); // mm between ties
-  const tieLen = st.gauge * 1.5;
-  const tieHalf = tieLen / 2;
+  const d = trackDims(st);
+  const spacing = d.tieSpacing;        // mm between ties (to scale)
+  const tieHalf = d.tieLen / 2;
   ctx.strokeStyle = st.tie;
-  ctx.lineWidth = Math.max(1, st.gauge * 0.34 * cam.zoom);
+  ctx.lineWidth = Math.max(1, d.tieWidth * cam.zoom);
   ctx.lineCap = "butt";
   let acc = 0;
   for (let i = 1; i < pts.length; i++) {

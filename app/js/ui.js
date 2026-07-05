@@ -79,6 +79,8 @@ function thumbSVG(part, sys) {
       const up = part.hand === "left";
       return `<svg viewBox="0 0 34 20"><path d="M2 14h30" ${s}/><path d="M2 14 Q18 14 30 ${up ? 4 : 18}" ${s}/></svg>`;
     }
+    case "wye": return `<svg viewBox="0 0 34 20"><path d="M2 10h14" ${s}/><path d="M16 10 Q26 10 32 4" ${s}/><path d="M16 10 Q26 10 32 16" ${s}/></svg>`;
+    case "doublecrossover": return `<svg viewBox="0 0 34 20"><path d="M2 6h30M2 14h30" ${s}/><path d="M12 6l10 8M12 14l10-8" ${s}/></svg>`;
     default: return `<svg viewBox="0 0 34 20"><path d="M2 10h30" ${s}/></svg>`;
   }
 }

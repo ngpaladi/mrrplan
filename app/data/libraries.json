@@ -225,6 +225,76 @@
      "code": 100,
      "length_mm": 100.0,
      "cross_angle_deg": 90.0
+    },
+    {
+     "id": "atlas-ho-code100:63",
+     "sku": "63",
+     "name": "Crossing 19°",
+     "type": "crossing",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 100,
+     "length_mm": 175.0,
+     "cross_angle_deg": 19.0
+    },
+    {
+     "id": "atlas-ho-code100:158",
+     "sku": "158",
+     "name": "Curve 24\" R, 30°",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 100,
+     "radius_mm": 609.6,
+     "angle_deg": 30.0
+    },
+    {
+     "id": "atlas-ho-code100:821",
+     "sku": "821",
+     "name": "Snap-Track Curve 15\" R, 30°",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 100,
+     "radius_mm": 381.0,
+     "angle_deg": 30.0
+    },
+    {
+     "id": "atlas-ho-code100:567",
+     "sku": "567",
+     "name": "Custom-Line #8 Left",
+     "type": "turnout",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 100,
+     "length_mm": 297.0,
+     "radius_mm": 1854.0,
+     "angle_deg": 7.1,
+     "hand": "left"
+    },
+    {
+     "id": "atlas-ho-code100:568",
+     "sku": "568",
+     "name": "Custom-Line #8 Right",
+     "type": "turnout",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 100,
+     "length_mm": 297.0,
+     "radius_mm": 1854.0,
+     "angle_deg": 7.1,
+     "hand": "right"
+    },
+    {
+     "id": "atlas-ho-code100:565",
+     "sku": "565",
+     "name": "Custom-Line Wye Turnout",
+     "type": "wye",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 100,
+     "radius_mm": 686.0,
+     "angle_deg": 12.0
     }
    ]
   },
@@ -413,6 +483,76 @@
      "code": 83,
      "length_mm": 150.0,
      "cross_angle_deg": 25.0
+    },
+    {
+     "id": "atlas-ho-code83:528",
+     "sku": "528",
+     "name": "Curve 26\" R, 30°",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "radius_mm": 660.4,
+     "angle_deg": 30.0
+    },
+    {
+     "id": "atlas-ho-code83:529",
+     "sku": "529",
+     "name": "Curve 28\" R, 30°",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "radius_mm": 711.2,
+     "angle_deg": 30.0
+    },
+    {
+     "id": "atlas-ho-code83:530",
+     "sku": "530",
+     "name": "Curve 30\" R, 30°",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "radius_mm": 762.0,
+     "angle_deg": 30.0
+    },
+    {
+     "id": "atlas-ho-code83:570",
+     "sku": "570",
+     "name": "Custom-Line Wye Turnout",
+     "type": "wye",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "radius_mm": 686.0,
+     "angle_deg": 12.0
+    },
+    {
+     "id": "atlas-ho-code83:545",
+     "sku": "545",
+     "name": "Snap-Switch Left (18\" R)",
+     "type": "turnout",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 228.6,
+     "radius_mm": 457.2,
+     "angle_deg": 30.0,
+     "hand": "left"
+    },
+    {
+     "id": "atlas-ho-code83:546",
+     "sku": "546",
+     "name": "Snap-Switch Right (18\" R)",
+     "type": "turnout",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 228.6,
+     "radius_mm": 457.2,
+     "angle_deg": 30.0,
+     "hand": "right"
     }
    ]
   },
@@ -516,6 +656,54 @@
      "radius_mm": 2300.0,
      "angle_deg": 5.7,
      "hand": "right"
+    },
+    {
+     "id": "atlas-n-code55:2058",
+     "sku": "2058",
+     "name": "Wye Turnout",
+     "type": "wye",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "radius_mm": 660.0,
+     "angle_deg": 11.3
+    },
+    {
+     "id": "atlas-n-code55:2060",
+     "sku": "2060",
+     "name": "Curved Turnout Left (24\"/28\")",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 180.0,
+     "radius_mm": 609.6,
+     "angle_deg": 22.0,
+     "hand": "left"
+    },
+    {
+     "id": "atlas-n-code55:2061",
+     "sku": "2061",
+     "name": "Curved Turnout Right (24\"/28\")",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 180.0,
+     "radius_mm": 609.6,
+     "angle_deg": 22.0,
+     "hand": "right"
+    },
+    {
+     "id": "atlas-n-code55:2062",
+     "sku": "2062",
+     "name": "Crossing 19°",
+     "type": "crossing",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 120.0,
+     "cross_angle_deg": 19.0
     }
    ]
   },
@@ -668,6 +856,64 @@
      "code": 80,
      "length_mm": 90.0,
      "cross_angle_deg": 45.0
+    },
+    {
+     "id": "atlas-n-code80:2503",
+     "sku": "2503",
+     "name": "Straight 0.75\"",
+     "type": "straight",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 19.05
+    },
+    {
+     "id": "atlas-n-code80:2540",
+     "sku": "2540",
+     "name": "Curve 21.25\" R, 30°",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 539.75,
+     "angle_deg": 30.0
+    },
+    {
+     "id": "atlas-n-code80:2521",
+     "sku": "2521",
+     "name": "Curve 13.75\" R, 30°",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 349.25,
+     "angle_deg": 30.0
+    },
+    {
+     "id": "atlas-n-code80:2705",
+     "sku": "2705",
+     "name": "Custom-Line #4 Left",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 96.0,
+     "radius_mm": 431.8,
+     "angle_deg": 14.0,
+     "hand": "left"
+    },
+    {
+     "id": "atlas-n-code80:2706",
+     "sku": "2706",
+     "name": "Custom-Line #4 Right",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 96.0,
+     "radius_mm": 431.8,
+     "angle_deg": 14.0,
+     "hand": "right"
     }
    ]
   },
@@ -905,6 +1151,16 @@
      "length_mm": 246.0
     },
     {
+     "id": "kato-ho-unitrack:2-170",
+     "sku": "2-170",
+     "name": "Straight 186mm",
+     "type": "straight",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 186.0
+    },
+    {
      "id": "kato-ho-unitrack:2-110",
      "sku": "2-110",
      "name": "Straight 123mm",
@@ -935,6 +1191,42 @@
      "length_mm": 369.0
     },
     {
+     "id": "kato-ho-unitrack:2-131",
+     "sku": "2-131",
+     "name": "Feeder Straight 246mm",
+     "type": "straight",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 246.0,
+     "tags": [
+      "feeder",
+      "power"
+     ]
+    },
+    {
+     "id": "kato-ho-unitrack:2-230",
+     "sku": "2-230",
+     "name": "Curve R430-45",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "radius_mm": 430.0,
+     "angle_deg": 45.0
+    },
+    {
+     "id": "kato-ho-unitrack:2-231",
+     "sku": "2-231",
+     "name": "Curve R490-45",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "radius_mm": 490.0,
+     "angle_deg": 45.0
+    },
+    {
      "id": "kato-ho-unitrack:2-200",
      "sku": "2-200",
      "name": "Curve R550-45",
@@ -957,6 +1249,17 @@
      "angle_deg": 45.0
     },
     {
+     "id": "kato-ho-unitrack:2-240",
+     "sku": "2-240",
+     "name": "Curve R670-45",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "radius_mm": 670.0,
+     "angle_deg": 45.0
+    },
+    {
      "id": "kato-ho-unitrack:2-220",
      "sku": "2-220",
      "name": "Curve R730-45",
@@ -968,20 +1271,31 @@
      "angle_deg": 45.0
     },
     {
-     "id": "kato-ho-unitrack:2-230",
-     "sku": "2-230",
-     "name": "Curve R490-45",
+     "id": "kato-ho-unitrack:2-200-22",
+     "sku": "2-200-22",
+     "name": "Curve R550-22.5",
      "type": "curve",
      "scale": "HO",
      "gauge_mm": 16.5,
      "code": 83,
-     "radius_mm": 490.0,
-     "angle_deg": 45.0
+     "radius_mm": 550.0,
+     "angle_deg": 22.5
+    },
+    {
+     "id": "kato-ho-unitrack:2-210-22",
+     "sku": "2-210-22",
+     "name": "Curve R610-22.5",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "radius_mm": 610.0,
+     "angle_deg": 22.5
     },
     {
      "id": "kato-ho-unitrack:2-850",
      "sku": "2-850",
-     "name": "Turnout #4 Left (R550)",
+     "name": "Turnout #4 Left (R550, 15°)",
      "type": "turnout",
      "scale": "HO",
      "gauge_mm": 16.5,
@@ -994,7 +1308,7 @@
     {
      "id": "kato-ho-unitrack:2-851",
      "sku": "2-851",
-     "name": "Turnout #4 Right (R550)",
+     "name": "Turnout #4 Right (R550, 15°)",
      "type": "turnout",
      "scale": "HO",
      "gauge_mm": 16.5,
@@ -1007,7 +1321,7 @@
     {
      "id": "kato-ho-unitrack:2-860",
      "sku": "2-860",
-     "name": "Turnout #6 Left (R867)",
+     "name": "Turnout #6 Left (R867, 10°)",
      "type": "turnout",
      "scale": "HO",
      "gauge_mm": 16.5,
@@ -1020,7 +1334,7 @@
     {
      "id": "kato-ho-unitrack:2-861",
      "sku": "2-861",
-     "name": "Turnout #6 Right (R867)",
+     "name": "Turnout #6 Right (R867, 10°)",
      "type": "turnout",
      "scale": "HO",
      "gauge_mm": 16.5,
@@ -1029,6 +1343,28 @@
      "radius_mm": 867.0,
      "angle_deg": 10.0,
      "hand": "right"
+    },
+    {
+     "id": "kato-ho-unitrack:2-540",
+     "sku": "2-540",
+     "name": "Crossing 90°",
+     "type": "crossing",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 123.0,
+     "cross_angle_deg": 90.0
+    },
+    {
+     "id": "kato-ho-unitrack:2-541",
+     "sku": "2-541",
+     "name": "Double Crossover Track (33mm spacing)",
+     "type": "doublecrossover",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 246.0,
+     "spacing_mm": 33.0
     }
    ]
   },
@@ -1088,12 +1424,32 @@
     {
      "id": "kato-n-unitrack:20-040",
      "sku": "20-040",
-     "name": "Straight 45.5mm / 33mm assortment (45.5)",
+     "name": "Straight 45.5mm",
      "type": "straight",
      "scale": "N",
      "gauge_mm": 9.0,
      "code": 80,
      "length_mm": 45.5
+    },
+    {
+     "id": "kato-n-unitrack:20-041",
+     "sku": "20-041",
+     "name": "Straight 33mm",
+     "type": "straight",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 33.0
+    },
+    {
+     "id": "kato-n-unitrack:20-042",
+     "sku": "20-042",
+     "name": "Straight 29mm",
+     "type": "straight",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 29.0
     },
     {
      "id": "kato-n-unitrack:20-091",
@@ -1108,6 +1464,73 @@
       "feeder",
       "power"
      ]
+    },
+    {
+     "id": "kato-n-unitrack:20-050",
+     "sku": "20-050",
+     "name": "Expansion Track 62mm (variable)",
+     "type": "straight",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 62.0
+    },
+    {
+     "id": "kato-n-unitrack:20-092",
+     "sku": "20-092",
+     "name": "Straight 62mm (double-track feeder)",
+     "type": "straight",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "length_mm": 62.0,
+     "tags": [
+      "feeder"
+     ]
+    },
+    {
+     "id": "kato-n-unitrack:20-103",
+     "sku": "20-103",
+     "name": "Curve R150-45",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 150.0,
+     "angle_deg": 45.0
+    },
+    {
+     "id": "kato-n-unitrack:20-102",
+     "sku": "20-102",
+     "name": "Curve R183-45",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 183.0,
+     "angle_deg": 45.0
+    },
+    {
+     "id": "kato-n-unitrack:20-101",
+     "sku": "20-101",
+     "name": "Curve R216-45",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 216.0,
+     "angle_deg": 45.0
+    },
+    {
+     "id": "kato-n-unitrack:20-120",
+     "sku": "20-120",
+     "name": "Curve R249-45",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 249.0,
+     "angle_deg": 45.0
     },
     {
      "id": "kato-n-unitrack:20-100",
@@ -1132,17 +1555,6 @@
      "angle_deg": 45.0
     },
     {
-     "id": "kato-n-unitrack:20-120",
-     "sku": "20-120",
-     "name": "Curve R249-45",
-     "type": "curve",
-     "scale": "N",
-     "gauge_mm": 9.0,
-     "code": 80,
-     "radius_mm": 249.0,
-     "angle_deg": 45.0
-    },
-    {
      "id": "kato-n-unitrack:20-130",
      "sku": "20-130",
      "name": "Curve R348-45",
@@ -1154,53 +1566,64 @@
      "angle_deg": 45.0
     },
     {
-     "id": "kato-n-unitrack:20-140",
-     "sku": "20-140",
-     "name": "Curve R381-30",
+     "id": "kato-n-unitrack:20-131",
+     "sku": "20-131",
+     "name": "Curve R381-45",
      "type": "curve",
      "scale": "N",
      "gauge_mm": 9.0,
      "code": 80,
      "radius_mm": 381.0,
+     "angle_deg": 45.0
+    },
+    {
+     "id": "kato-n-unitrack:20-100-30",
+     "sku": "20-100-30",
+     "name": "Curve R282-30",
+     "type": "curve",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 80,
+     "radius_mm": 282.0,
      "angle_deg": 30.0
     },
     {
-     "id": "kato-n-unitrack:20-101",
-     "sku": "20-101",
-     "name": "Curve R216-45",
+     "id": "kato-n-unitrack:20-110-15",
+     "sku": "20-110-15",
+     "name": "Curve R315-15",
      "type": "curve",
      "scale": "N",
      "gauge_mm": 9.0,
      "code": 80,
-     "radius_mm": 216.0,
-     "angle_deg": 45.0
+     "radius_mm": 315.0,
+     "angle_deg": 15.0
     },
     {
-     "id": "kato-n-unitrack:20-102",
-     "sku": "20-102",
-     "name": "Curve R183-45",
+     "id": "kato-n-unitrack:20-172",
+     "sku": "20-172",
+     "name": "Curve R481-15 (double track outer)",
      "type": "curve",
      "scale": "N",
      "gauge_mm": 9.0,
      "code": 80,
-     "radius_mm": 183.0,
-     "angle_deg": 45.0
+     "radius_mm": 481.0,
+     "angle_deg": 15.0
     },
     {
-     "id": "kato-n-unitrack:20-103",
-     "sku": "20-103",
-     "name": "Curve R150-45",
+     "id": "kato-n-unitrack:20-171",
+     "sku": "20-171",
+     "name": "Curve R718-15 (double track outer)",
      "type": "curve",
      "scale": "N",
      "gauge_mm": 9.0,
      "code": 80,
-     "radius_mm": 150.0,
-     "angle_deg": 45.0
+     "radius_mm": 718.0,
+     "angle_deg": 15.0
     },
     {
      "id": "kato-n-unitrack:20-202",
      "sku": "20-202",
-     "name": "Turnout #4 Left (R481)",
+     "name": "Turnout #4 Left (R481, 15°)",
      "type": "turnout",
      "scale": "N",
      "gauge_mm": 9.0,
@@ -1213,7 +1636,7 @@
     {
      "id": "kato-n-unitrack:20-203",
      "sku": "20-203",
-     "name": "Turnout #4 Right (R481)",
+     "name": "Turnout #4 Right (R481, 15°)",
      "type": "turnout",
      "scale": "N",
      "gauge_mm": 9.0,
@@ -1226,7 +1649,7 @@
     {
      "id": "kato-n-unitrack:20-220",
      "sku": "20-220",
-     "name": "Turnout #6 Left (R718)",
+     "name": "Turnout #6 Left (R718, 10°)",
      "type": "turnout",
      "scale": "N",
      "gauge_mm": 9.0,
@@ -1239,7 +1662,7 @@
     {
      "id": "kato-n-unitrack:20-221",
      "sku": "20-221",
-     "name": "Turnout #6 Right (R718)",
+     "name": "Turnout #6 Right (R718, 10°)",
      "type": "turnout",
      "scale": "N",
      "gauge_mm": 9.0,
@@ -1252,24 +1675,13 @@
     {
      "id": "kato-n-unitrack:20-320",
      "sku": "20-320",
-     "name": "Double Crossover Track",
-     "type": "crossing",
+     "name": "Double Crossover Track (33mm spacing)",
+     "type": "doublecrossover",
      "scale": "N",
      "gauge_mm": 9.0,
      "code": 80,
-     "length_mm": 124.0,
-     "cross_angle_deg": 90.0
-    },
-    {
-     "id": "kato-n-unitrack:20-320x",
-     "sku": "20-320x",
-     "name": "Crossing 90 deg",
-     "type": "crossing",
-     "scale": "N",
-     "gauge_mm": 9.0,
-     "code": 80,
-     "length_mm": 124.0,
-     "cross_angle_deg": 90.0
+     "length_mm": 186.0,
+     "spacing_mm": 33.0
     }
    ]
   },
@@ -1506,6 +1918,74 @@
      "code": 75,
      "length_mm": 150.0,
      "cross_angle_deg": 24.0
+    },
+    {
+     "id": "peco-ho-code75-streamline:SL-E197",
+     "sku": "SL-E197",
+     "name": "Y Turnout (Medium)",
+     "type": "wye",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 75,
+     "radius_mm": 1000.0,
+     "angle_deg": 12.0
+    },
+    {
+     "id": "peco-ho-code75-streamline:SL-U1197",
+     "sku": "SL-U1197",
+     "name": "Y Turnout (Small)",
+     "type": "wye",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 75,
+     "radius_mm": 610.0,
+     "angle_deg": 12.0
+    },
+    {
+     "id": "peco-ho-code75-streamline:SL-E183",
+     "sku": "SL-E183",
+     "name": "Curved Turnout Right (large)",
+     "type": "turnout",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 75,
+     "length_mm": 305.0,
+     "radius_mm": 1524.0,
+     "angle_deg": 12.0,
+     "hand": "right"
+    },
+    {
+     "id": "peco-ho-code75-streamline:SL-E190",
+     "sku": "SL-E190",
+     "name": "Double Slip (10°)",
+     "type": "crossing",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 75,
+     "length_mm": 190.0,
+     "cross_angle_deg": 10.0
+    },
+    {
+     "id": "peco-ho-code75-streamline:SL-90SL",
+     "sku": "SL-90SL",
+     "name": "Single Slip (12°)",
+     "type": "crossing",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 75,
+     "length_mm": 175.0,
+     "cross_angle_deg": 12.0
+    },
+    {
+     "id": "peco-ho-code75-streamline:SL-100SF",
+     "sku": "SL-100SF",
+     "name": "Setrack Curve 3rd Radius (505mm, 22.5°)",
+     "type": "curve",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 75,
+     "radius_mm": 505.0,
+     "angle_deg": 22.5
     }
    ]
   },
@@ -1609,6 +2089,52 @@
      "radius_mm": 774.0,
      "angle_deg": 10.0,
      "hand": "right"
+    },
+    {
+     "id": "peco-n-code55-streamline:SL-E395",
+     "sku": "SL-E395",
+     "name": "Y Turnout (Small)",
+     "type": "wye",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "radius_mm": 457.0,
+     "angle_deg": 12.0
+    },
+    {
+     "id": "peco-n-code55-streamline:SL-E386",
+     "sku": "SL-E386",
+     "name": "Curved Turnout",
+     "type": "turnout",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 190.0,
+     "radius_mm": 610.0,
+     "angle_deg": 18.0,
+     "hand": "right"
+    },
+    {
+     "id": "peco-n-code55-streamline:SL-E397",
+     "sku": "SL-E397",
+     "name": "Double Slip (10°)",
+     "type": "crossing",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 110.0,
+     "cross_angle_deg": 10.0
+    },
+    {
+     "id": "peco-n-code55-streamline:SL-393",
+     "sku": "SL-393",
+     "name": "Crossing 12°",
+     "type": "crossing",
+     "scale": "N",
+     "gauge_mm": 9.0,
+     "code": 55,
+     "length_mm": 95.0,
+     "cross_angle_deg": 12.0
     }
    ]
   },
@@ -1786,12 +2312,71 @@
      "code": 83,
      "length_mm": 175.0,
      "cross_angle_deg": 19.0
+    },
+    {
+     "id": "walthers-ho-code83:948-83026",
+     "sku": "948-83026",
+     "name": "Wye Turnout",
+     "type": "wye",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "radius_mm": 762.0,
+     "angle_deg": 11.3
+    },
+    {
+     "id": "walthers-ho-code83:948-83100",
+     "sku": "948-83100",
+     "name": "Double Crossover (2\" spacing)",
+     "type": "doublecrossover",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 356.0,
+     "spacing_mm": 50.8
+    },
+    {
+     "id": "walthers-ho-code83:948-83090",
+     "sku": "948-83090",
+     "name": "Double Slip (19°)",
+     "type": "crossing",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 200.0,
+     "cross_angle_deg": 19.0
+    },
+    {
+     "id": "walthers-ho-code83:948-83030",
+     "sku": "948-83030",
+     "name": "Turnout #10 Left",
+     "type": "turnout",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 356.0,
+     "radius_mm": 2900.0,
+     "angle_deg": 5.7,
+     "hand": "left"
+    },
+    {
+     "id": "walthers-ho-code83:948-83031",
+     "sku": "948-83031",
+     "name": "Turnout #10 Right",
+     "type": "turnout",
+     "scale": "HO",
+     "gauge_mm": 16.5,
+     "code": 83,
+     "length_mm": 356.0,
+     "radius_mm": 2900.0,
+     "angle_deg": 5.7,
+     "hand": "right"
     }
    ]
   }
  ],
  "counts": {
   "systems": 12,
-  "parts": 135
+  "parts": 186
  }
 }

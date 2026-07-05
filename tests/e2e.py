@@ -231,6 +231,21 @@ def main():
                 return document.getElementById('statusLen').textContent; }""")
             check("segment length shown while drawing", "◺" in seg and "Σ" in seg, seg)
 
+            # 17. New geometry types: double crossover = 4 ends, wye = 3 ends
+            geo = page.evaluate("""() => {
+                const a=window.app, lib=window.__lib; a.newLayout();
+                const find=(sys,sub)=>{const s=lib.systems.find(x=>x.id===sys);const p=s.parts.find(y=>y.name.includes(sub));return p?p.id:null;};
+                const dc=find('kato-n-unitrack','Double Crossover');
+                const wy=find('atlas-ho-code83','Wye');
+                a.scene.pieces.push({id:'dc',kind:'track',partId:dc,x:0,y:0,rot:0,mirror:false});
+                a.scene.pieces.push({id:'wy',kind:'track',partId:wy,x:0,y:800,rot:0,mirror:false});
+                a.recomputeFree();
+                return { dc:a.freeConns.filter(f=>f.pieceId==='dc').length, wy:a.freeConns.filter(f=>f.pieceId==='wy').length,
+                         parts: lib.counts.parts }; }""")
+            check("double crossover has 4 connectors", geo["dc"] == 4, str(geo))
+            check("wye turnout has 3 connectors", geo["wy"] == 3, str(geo))
+            check("library expanded (>=180 parts)", geo["parts"] >= 180, str(geo["parts"]))
+
             # Final console-error sweep
             check("no console errors during the whole session", not console_errors, "; ".join(console_errors[:5]))
 

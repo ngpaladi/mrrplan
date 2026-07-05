@@ -1,6 +1,5 @@
 # Kato UNITRACK — N scale (1:160), code 80 rail, integrated roadbed
-# Geometry values are the manufacturer's nominal dimensions in millimetres.
-# This file is intentionally easy to extend: add a [[parts]] block and open a PR.
+# Nominal manufacturer dimensions in millimetres. Extend via a pull request.
 
 [system]
 id = "kato-n-unitrack"
@@ -9,13 +8,13 @@ system = "Unitrack"
 scale = "N"
 gauge_mm = 9.0
 code = 80
-roadbed = true          # has moulded ballast/roadbed
-ballast = "#7c7469"     # ballast colour used when drawing roadbed
+roadbed = true
+ballast = "#7c7469"
 rail = "#3a3a3f"
 tie = "#4b4640"
 url = "https://www.katousa.com/"
 
-# ----- Straights -----
+# ---------------- Straights ----------------
 [[parts]]
 sku = "20-000"
 name = 'Straight 248mm (9¾")'
@@ -42,9 +41,21 @@ length_mm = 62.0
 
 [[parts]]
 sku = "20-040"
-name = "Straight 45.5mm / 33mm assortment (45.5)"
+name = "Straight 45.5mm"
 type = "straight"
 length_mm = 45.5
+
+[[parts]]
+sku = "20-041"
+name = "Straight 33mm"
+type = "straight"
+length_mm = 33.0
+
+[[parts]]
+sku = "20-042"
+name = "Straight 29mm"
+type = "straight"
+length_mm = 29.0
 
 [[parts]]
 sku = "20-091"
@@ -53,7 +64,48 @@ type = "straight"
 length_mm = 62.0
 tags = ["feeder", "power"]
 
-# ----- Curves (45 degree unless noted) -----
+[[parts]]
+sku = "20-050"
+name = "Expansion Track 62mm (variable)"
+type = "straight"
+length_mm = 62.0
+
+[[parts]]
+sku = "20-092"
+name = "Straight 62mm (double-track feeder)"
+type = "straight"
+length_mm = 62.0
+tags = ["feeder"]
+
+# ---------------- Curves (45°) ----------------
+[[parts]]
+sku = "20-103"
+name = "Curve R150-45"
+type = "curve"
+radius_mm = 150.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "20-102"
+name = "Curve R183-45"
+type = "curve"
+radius_mm = 183.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "20-101"
+name = "Curve R216-45"
+type = "curve"
+radius_mm = 216.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "20-120"
+name = "Curve R249-45"
+type = "curve"
+radius_mm = 249.0
+angle_deg = 45.0
+
 [[parts]]
 sku = "20-100"
 name = "Curve R282-45"
@@ -69,13 +121,6 @@ radius_mm = 315.0
 angle_deg = 45.0
 
 [[parts]]
-sku = "20-120"
-name = "Curve R249-45"
-type = "curve"
-radius_mm = 249.0
-angle_deg = 45.0
-
-[[parts]]
 sku = "20-130"
 name = "Curve R348-45"
 type = "curve"
@@ -83,38 +128,45 @@ radius_mm = 348.0
 angle_deg = 45.0
 
 [[parts]]
-sku = "20-140"
-name = "Curve R381-30"
+sku = "20-131"
+name = "Curve R381-45"
 type = "curve"
 radius_mm = 381.0
+angle_deg = 45.0
+
+# ---------------- Curves (30° / 15°) for easements & double track ----------------
+[[parts]]
+sku = "20-100-30"
+name = "Curve R282-30"
+type = "curve"
+radius_mm = 282.0
 angle_deg = 30.0
 
 [[parts]]
-sku = "20-101"
-name = "Curve R216-45"
+sku = "20-110-15"
+name = "Curve R315-15"
 type = "curve"
-radius_mm = 216.0
-angle_deg = 45.0
+radius_mm = 315.0
+angle_deg = 15.0
 
 [[parts]]
-sku = "20-102"
-name = "Curve R183-45"
+sku = "20-172"
+name = "Curve R481-15 (double track outer)"
 type = "curve"
-radius_mm = 183.0
-angle_deg = 45.0
+radius_mm = 481.0
+angle_deg = 15.0
 
 [[parts]]
-sku = "20-103"
-name = "Curve R150-45"
+sku = "20-171"
+name = "Curve R718-15 (double track outer)"
 type = "curve"
-radius_mm = 150.0
-angle_deg = 45.0
+radius_mm = 718.0
+angle_deg = 15.0
 
-# ----- Turnouts -----
-# Straight route length (length_mm) plus a diverging curve (radius/angle).
+# ---------------- Turnouts ----------------
 [[parts]]
 sku = "20-202"
-name = "Turnout #4 Left (R481)"
+name = "Turnout #4 Left (R481, 15°)"
 type = "turnout"
 hand = "left"
 length_mm = 126.0
@@ -123,7 +175,7 @@ angle_deg = 15.0
 
 [[parts]]
 sku = "20-203"
-name = "Turnout #4 Right (R481)"
+name = "Turnout #4 Right (R481, 15°)"
 type = "turnout"
 hand = "right"
 length_mm = 126.0
@@ -132,7 +184,7 @@ angle_deg = 15.0
 
 [[parts]]
 sku = "20-220"
-name = "Turnout #6 Left (R718)"
+name = "Turnout #6 Left (R718, 10°)"
 type = "turnout"
 hand = "left"
 length_mm = 186.0
@@ -141,24 +193,20 @@ angle_deg = 10.0
 
 [[parts]]
 sku = "20-221"
-name = "Turnout #6 Right (R718)"
+name = "Turnout #6 Right (R718, 10°)"
 type = "turnout"
 hand = "right"
 length_mm = 186.0
 radius_mm = 718.0
 angle_deg = 10.0
 
+# ---------------- Crossover ----------------
+# 20-320 is the Double Crossover: two parallel tracks 33mm apart with a scissors
+# crossing in the middle (four rail connections). The original file wrongly
+# modelled this SKU as a single 90° crossing — this is the correct geometry.
 [[parts]]
 sku = "20-320"
-name = "Double Crossover Track"
-type = "crossing"
-length_mm = 124.0
-cross_angle_deg = 90.0
-
-# ----- 90 degree crossing -----
-[[parts]]
-sku = "20-320x"
-name = "Crossing 90 deg"
-type = "crossing"
-length_mm = 124.0
-cross_angle_deg = 90.0
+name = "Double Crossover Track (33mm spacing)"
+type = "doublecrossover"
+length_mm = 186.0
+spacing_mm = 33.0

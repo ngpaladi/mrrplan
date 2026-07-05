@@ -12,11 +12,18 @@ rail = "#3a3a3f"
 tie = "#4b4640"
 url = "https://www.katousa.com/"
 
+# ---------------- Straights ----------------
 [[parts]]
 sku = "2-100"
 name = "Straight 246mm"
 type = "straight"
 length_mm = 246.0
+
+[[parts]]
+sku = "2-170"
+name = "Straight 186mm"
+type = "straight"
+length_mm = 186.0
 
 [[parts]]
 sku = "2-110"
@@ -37,6 +44,28 @@ type = "straight"
 length_mm = 369.0
 
 [[parts]]
+sku = "2-131"
+name = "Feeder Straight 246mm"
+type = "straight"
+length_mm = 246.0
+tags = ["feeder", "power"]
+
+# ---------------- Curves (45°) ----------------
+[[parts]]
+sku = "2-230"
+name = "Curve R430-45"
+type = "curve"
+radius_mm = 430.0
+angle_deg = 45.0
+
+[[parts]]
+sku = "2-231"
+name = "Curve R490-45"
+type = "curve"
+radius_mm = 490.0
+angle_deg = 45.0
+
+[[parts]]
 sku = "2-200"
 name = "Curve R550-45"
 type = "curve"
@@ -51,22 +80,38 @@ radius_mm = 610.0
 angle_deg = 45.0
 
 [[parts]]
+sku = "2-240"
+name = "Curve R670-45"
+type = "curve"
+radius_mm = 670.0
+angle_deg = 45.0
+
+[[parts]]
 sku = "2-220"
 name = "Curve R730-45"
 type = "curve"
 radius_mm = 730.0
 angle_deg = 45.0
 
+# ---------------- Curves (22.5°) ----------------
 [[parts]]
-sku = "2-230"
-name = "Curve R490-45"
+sku = "2-200-22"
+name = "Curve R550-22.5"
 type = "curve"
-radius_mm = 490.0
-angle_deg = 45.0
+radius_mm = 550.0
+angle_deg = 22.5
 
 [[parts]]
+sku = "2-210-22"
+name = "Curve R610-22.5"
+type = "curve"
+radius_mm = 610.0
+angle_deg = 22.5
+
+# ---------------- Turnouts ----------------
+[[parts]]
 sku = "2-850"
-name = "Turnout #4 Left (R550)"
+name = "Turnout #4 Left (R550, 15°)"
 type = "turnout"
 hand = "left"
 length_mm = 186.0
@@ -75,7 +120,7 @@ angle_deg = 15.0
 
 [[parts]]
 sku = "2-851"
-name = "Turnout #4 Right (R550)"
+name = "Turnout #4 Right (R550, 15°)"
 type = "turnout"
 hand = "right"
 length_mm = 186.0
@@ -84,7 +129,7 @@ angle_deg = 15.0
 
 [[parts]]
 sku = "2-860"
-name = "Turnout #6 Left (R867)"
+name = "Turnout #6 Left (R867, 10°)"
 type = "turnout"
 hand = "left"
 length_mm = 246.0
@@ -93,9 +138,24 @@ angle_deg = 10.0
 
 [[parts]]
 sku = "2-861"
-name = "Turnout #6 Right (R867)"
+name = "Turnout #6 Right (R867, 10°)"
 type = "turnout"
 hand = "right"
 length_mm = 246.0
 radius_mm = 867.0
 angle_deg = 10.0
+
+# ---------------- Crossings / crossover ----------------
+[[parts]]
+sku = "2-540"
+name = "Crossing 90°"
+type = "crossing"
+length_mm = 123.0
+cross_angle_deg = 90.0
+
+[[parts]]
+sku = "2-541"
+name = "Double Crossover Track (33mm spacing)"
+type = "doublecrossover"
+length_mm = 246.0
+spacing_mm = 33.0

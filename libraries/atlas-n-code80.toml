@@ -100,3 +100,41 @@ name = "Crossing 45°"
 type = "crossing"
 length_mm = 90.0
 cross_angle_deg = 45.0
+
+[[parts]]
+sku = "2503"
+name = 'Straight 0.75"'
+type = "straight"
+length_mm = 19.05
+
+[[parts]]
+sku = "2540"
+name = 'Curve 21.25" R, 30°'
+type = "curve"
+radius_mm = 539.75
+angle_deg = 30.0
+
+[[parts]]
+sku = "2521"
+name = 'Curve 13.75" R, 30°'
+type = "curve"
+radius_mm = 349.25
+angle_deg = 30.0
+
+[[parts]]
+sku = "2705"
+name = "Custom-Line #4 Left"
+type = "turnout"
+hand = "left"
+length_mm = 96.0
+radius_mm = 431.8
+angle_deg = 14.0
+
+[[parts]]
+sku = "2706"
+name = "Custom-Line #4 Right"
+type = "turnout"
+hand = "right"
+length_mm = 96.0
+radius_mm = 431.8
+angle_deg = 14.0

@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent
 LIB_DIR = ROOT / "libraries"
 OUT = ROOT / "app" / "data" / "libraries.json"
 
-VALID_TYPES = {"straight", "curve", "turnout", "crossing", "flex"}
+VALID_TYPES = {"straight", "curve", "turnout", "wye", "crossing", "doublecrossover", "flex"}
 
 # Fields required per part type.  Presence + numeric-ness are validated.
 REQUIRED = {
@@ -30,7 +30,9 @@ REQUIRED = {
     "flex": ["length_mm"],
     "curve": ["radius_mm", "angle_deg"],
     "turnout": ["length_mm", "radius_mm", "angle_deg", "hand"],
+    "wye": ["radius_mm", "angle_deg"],
     "crossing": ["length_mm", "cross_angle_deg"],
+    "doublecrossover": ["length_mm", "spacing_mm"],
 }
 
 
@@ -73,7 +75,7 @@ def validate_part(part: dict, sys_id: str, index: int) -> dict:
     for field in REQUIRED[ptype]:
         if field not in part:
             raise BuildError(f"{where}: {ptype} requires '{field}'")
-    for field in ("length_mm", "radius_mm", "angle_deg", "cross_angle_deg", "gauge_mm"):
+    for field in ("length_mm", "radius_mm", "angle_deg", "cross_angle_deg", "gauge_mm", "spacing_mm"):
         if field in part:
             _num(part[field], f"{where}.{field}")
     if ptype == "turnout" and part.get("hand") not in ("left", "right"):
@@ -124,7 +126,7 @@ def build() -> dict:
                 "gauge_mm": float(p.get("gauge_mm", default_gauge)),
                 "code": p.get("code", default_code),
             }
-            for field in ("length_mm", "radius_mm", "angle_deg", "cross_angle_deg", "hand"):
+            for field in ("length_mm", "radius_mm", "angle_deg", "cross_angle_deg", "spacing_mm", "hand"):
                 if field in p:
                     part[field] = p[field]
             if "tags" in p:

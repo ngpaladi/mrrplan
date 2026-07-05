@@ -33,7 +33,7 @@ export function scaleInfo(scaleId) {
 }
 export function allScales() { return DATA ? DATA.scales : []; }
 
-// Visual style for a part/piece (colours + gauge for rendering).
+// Visual style for a part/piece (colours + gauge + scale ratio for rendering).
 export function partStyle(part) {
   const s = part._system || {};
   return {
@@ -43,6 +43,7 @@ export function partStyle(part) {
     gauge: part.gauge_mm || s.gauge_mm || 16.5,
     roadbed: !!s.roadbed,
     code: part.code || s.code || 83,
+    ratio: scaleRatio(part.scale || s.scale || "HO"),
   };
 }
 
@@ -55,7 +56,9 @@ export function partGeometry(part) {
     case "straight": g = straightGeom(part.length_mm); break;
     case "curve": g = curveGeom(part.radius_mm, part.angle_deg, "left"); break;
     case "turnout": g = turnoutGeom(part); break;
+    case "wye": g = wyeGeom(part.radius_mm, part.angle_deg); break;
     case "crossing": g = crossingGeom(part.length_mm, part.cross_angle_deg); break;
+    case "doublecrossover": g = doubleCrossoverGeom(part.length_mm, part.spacing_mm); break;
     default: g = straightGeom(part.length_mm || 100); break;
   }
   GEOM_CACHE.set(part.id, g);
@@ -102,6 +105,39 @@ function turnoutGeom(part) {
     segments: [straight, divSeg],
     length: L,
     routes: { main: [straight], diverge: [divSeg] },
+  };
+}
+
+// Symmetric wye: entry at origin, two legs diverging equally left and right.
+function wyeGeom(R, deg) {
+  const left = curveGeom(R, deg, "left");
+  const right = curveGeom(R, deg, "right");
+  return {
+    connectors: [
+      { x: 0, y: 0, a: 180 },
+      { x: left.connectors[1].x, y: left.connectors[1].y, a: left.connectors[1].a },
+      { x: right.connectors[1].x, y: right.connectors[1].y, a: right.connectors[1].a },
+    ],
+    segments: [left.segments[0], right.segments[0]],
+    length: R * deg * DEG,
+  };
+}
+
+// Double crossover: two parallel tracks `spacing` apart with a scissors crossing
+// in the middle. Four connectors (both ends of both tracks).
+function doubleCrossoverGeom(L, spacing) {
+  const t0 = { kind: "line", a: { x: 0, y: 0 }, b: { x: L, y: 0 } };
+  const t1 = { kind: "line", a: { x: 0, y: spacing }, b: { x: L, y: spacing } };
+  const x0 = L * 0.28, x1 = L * 0.72;
+  const d0 = { kind: "line", a: { x: x0, y: 0 }, b: { x: x1, y: spacing } };
+  const d1 = { kind: "line", a: { x: x0, y: spacing }, b: { x: x1, y: 0 } };
+  return {
+    connectors: [
+      { x: 0, y: 0, a: 180 }, { x: L, y: 0, a: 0 },
+      { x: 0, y: spacing, a: 180 }, { x: L, y: spacing, a: 0 },
+    ],
+    segments: [t0, t1, d0, d1],
+    length: L,
   };
 }
 
