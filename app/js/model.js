@@ -54,6 +54,16 @@ export function makeArea(points, material = "grass") {
   return { id: uid("area"), kind: "area", points: points.map((p) => ({ x: p.x, y: p.y })), material };
 }
 
+export function makeRoad(nodes, widthMm = 360) {
+  return { id: uid("road"), kind: "road", nodes: nodes.map((p) => ({ x: p.x, y: p.y })), width: widthMm, color: "#8f9296", center: true };
+}
+
+// Smooth centreline for any node-based path (roads, flex).
+export function pathCenterline(nodes) {
+  if (nodes.length <= 2) return nodes.slice();
+  return G.catmullRom(nodes, 14);
+}
+
 export function makeStructure(x, y, w, h, rot = 0) {
   return { id: uid("bld"), kind: "structure", x, y, w, h, rot, color: "#b5563f", name: "" };
 }

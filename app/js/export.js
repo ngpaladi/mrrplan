@@ -3,7 +3,8 @@
 import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
 import { render, lighten } from "./render.js";
-import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS } from "./model.js";
+import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS, pathCenterline } from "./model.js";
+import { pointInPolygon } from "./hittest.js";
 
 // ---- Content bounds ----------------------------------------------------------
 
@@ -23,6 +24,8 @@ export function contentBBox(scene, padMm = 60) {
     } else if (p.kind === "structure") {
       const corners = [{ x: 0, y: 0 }, { x: p.w, y: 0 }, { x: p.w, y: p.h }, { x: 0, y: p.h }];
       for (const c of corners) { const wc = G.applyTransform(c, { x: p.x, y: p.y, rot: p.rot }); grow(wc.x, wc.y); }
+    } else if (p.kind === "road") {
+      for (const pt of p.nodes) { grow(pt.x - p.width, pt.y - p.width); grow(pt.x + p.width, pt.y + p.width); }
     } else if (p.kind === "room" || p.kind === "area") {
       for (const pt of p.points) grow(pt.x, pt.y);
     } else if (p.kind === "text") {
@@ -90,6 +93,18 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
     const mat = MATERIALS[p.material] || MATERIALS.grass;
     const d = p.points.map((pt, i) => `${i ? "L" : "M"}${off(pt)}`).join(" ") + " Z";
     parts.push(`<path d="${d}" fill="${mat.fill}" stroke="${mat.edge}" stroke-width="1.5" stroke-linejoin="round"/>`);
+    if (p.material === "forest") parts.push(forestTuftsSVG(p, box));
+  }
+
+  // roads: kerb, asphalt, dashed centre line
+  for (const p of scene.pieces) if (p.kind === "road") {
+    const pts = pathCenterline(p.nodes);
+    parts.push(polyPath(pts, box, "#5c5f63", p.width + Math.max(2, p.width * 0.08), true));
+    parts.push(polyPath(pts, box, p.color || "#8f9296", p.width, true));
+    if (p.center) {
+      const d = pts.map((q, i) => `${i ? "L" : "M"}${fmt(q.x - box.minx)},${fmt(q.y - box.miny)}`).join(" ");
+      parts.push(`<path d="${d}" fill="none" stroke="#e8c33a" stroke-width="${fmt(Math.max(2, p.width * 0.06))}" stroke-dasharray="${fmt(p.width * 0.5)} ${fmt(p.width * 0.5)}" stroke-linecap="round"/>`);
+    }
   }
 
   // buildings
@@ -193,6 +208,23 @@ function gridSVG(scene, box) {
   const y0 = Math.ceil(box.miny / s) * s;
   for (let y = y0; y <= box.maxy; y += s) lines.push(`M0,${fmt(y - box.miny)}L${fmt(W)},${fmt(y - box.miny)}`);
   return `<path d="${lines.join("")}" stroke="#e2ddd0" stroke-width="0.5" fill="none"/>`;
+}
+
+function forestTuftsSVG(area, box) {
+  let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+  for (const p of area.points) { minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); }
+  const step = 220, r = 26;
+  const circles = [];
+  for (let x = minx; x <= maxx; x += step) {
+    for (let y = miny; y <= maxy; y += step) {
+      const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; const jx = (h - Math.floor(h)) * 2 - 1;
+      const h2 = Math.sin(x * 39.346 + y * 11.135) * 24634.6345; const jy = (h2 - Math.floor(h2)) * 2 - 1;
+      const wx = x + jx * step * 0.6, wy = y + jy * step * 0.6;
+      if (!pointInPolygon({ x: wx, y: wy }, area.points)) continue;
+      circles.push(`<circle cx="${fmt(wx - box.minx)}" cy="${fmt(wy - box.miny)}" r="${r}" fill="${jx > 0 ? "#3f6a32" : "#59854a"}"/>`);
+    }
+  }
+  return circles.join("");
 }
 
 function fmt(n) { return Math.round(n * 100) / 100; }

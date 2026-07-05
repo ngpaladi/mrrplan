@@ -112,6 +112,11 @@ export function renderInspector(app) {
     body.appendChild(el(`<p class="hint">Drag on the canvas to place a building footprint. You can recolour and name it afterwards.</p>`));
     return;
   }
+  if (app.tool === "road") {
+    titleEl.textContent = "Road";
+    body.appendChild(el(`<p class="hint">Click to route a road, double-click (or Enter) to finish. Roads render with a dashed centre line; adjust their width and colour after selecting them.</p>`));
+    return;
+  }
   // No selection → layout settings
   titleEl.textContent = "Layout";
   renderLayoutInspector(app, body);
@@ -119,7 +124,7 @@ export function renderInspector(app) {
 
 function titleFor(p) {
   if (p.kind === "track") { const part = getPart(p.partId); return part ? part.name : "Track"; }
-  return ({ flex: "Flex track", table: "Baseboard", room: "Room", area: "Scenery", structure: "Building", text: "Text label" })[p.kind] || "Object";
+  return ({ flex: "Flex track", table: "Baseboard", room: "Room", area: "Scenery", road: "Road", structure: "Building", text: "Text label" })[p.kind] || "Object";
 }
 
 function materialPicker(current, onPick) {
@@ -180,7 +185,16 @@ function renderLayoutInspector(app, body) {
   body.appendChild(kv("Total track length", formatLength(totalMm, s.units, ratio)));
   body.appendChild(kv("Tables", String(s.pieces.filter((p) => p.kind === "table").length)));
 
-  body.appendChild(el(`<p class="hint" style="margin-top:16px">Tip: pick a part from the library, then click on the canvas to lay track. Ends glow green when they snap together. Press <b>R</b> to rotate, <b>M</b> to mirror.</p>`));
+  const openEnds = app.freeConns.length;
+  body.appendChild(kv("Open track ends", String(openEnds)));
+  const closeBtn = button("Close gaps with flex", () => {
+    const n = app.closeGaps();
+    app.setHint(n ? `Closed ${n} gap(s) with flex track` : "No nearby facing gaps found");
+  }, "btn-block");
+  if (!openEnds) closeBtn.disabled = true;
+  body.appendChild(closeBtn);
+
+  body.appendChild(el(`<p class="hint" style="margin-top:16px">Tip: pick a part from the library, then click on the canvas to lay track. Ends glow green when they snap together. Press <b>R</b> to rotate, <b>M</b> to mirror. Use <b>Close gaps</b> to bridge nearby open ends with flex.</p>`));
 }
 
 function renderPieceInspector(app, body, p) {
@@ -234,6 +248,16 @@ function renderPieceInspector(app, body, p) {
     body.appendChild(field("Name", input(p.name || "", (v) => app.mutate(() => { p.name = v; }), "text")));
     body.appendChild(field("Colour", input(p.color, (v) => app.mutate(() => { p.color = v; }), "color")));
     body.appendChild(field("Rotation", rotationRow(app, p)));
+    body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
+    return;
+  }
+  if (p.kind === "road") {
+    body.appendChild(field(`Width (${unitShort(s.units)})`, input(String(displayGrid(p.width, s.units, ratio)), (v) => {
+      const n = parseFloat(v); if (isFinite(n) && n > 0) app.mutate(() => { p.width = toMm(n, s.units, ratio); });
+    }, "number")));
+    body.appendChild(field("Colour", input(p.color || "#8f9296", (v) => app.mutate(() => { p.color = v; }), "color")));
+    body.appendChild(checkbox("Centre line", p.center !== false, (v) => app.mutate(() => { p.center = v; })));
+    body.appendChild(el(`<p class="hint">Drag the road's nodes with the Select tool to reshape it.</p>`));
     body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
     return;
   }

@@ -24,6 +24,7 @@
         <button class="tool" data-tool="table" title="Baseboard / table (T)"><span>▭</span>Table</button>
         <button class="tool" data-tool="room" title="Room outline (R)"><span>◳</span>Room</button>
         <button class="tool" data-tool="area" title="Scenery area (S)"><span>❖</span>Scenery</button>
+        <button class="tool" data-tool="road" title="Road (O)"><span>⛝</span>Road</button>
         <button class="tool" data-tool="structure" title="Building (G)"><span>⌂</span>Building</button>
         <button class="tool" data-tool="text" title="Text label (X)"><span>A</span>Text</button>
         <button class="tool" data-tool="measure" title="Measure (D)"><span>↔</span>Measure</button>
@@ -36,6 +37,7 @@
         <button id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
         <span class="divider"></span>
         <button id="btnNew" title="New layout">New</button>
+        <button id="btnExamples" title="Load an example layout">Examples ▾</button>
         <button id="btnOpen" title="Open project">Open</button>
         <button id="btnSave" title="Save project">Save</button>
         <span class="divider"></span>
@@ -82,6 +84,9 @@
       <div class="panel-head"><h2 id="inspectorTitle">Layout</h2></div>
       <div id="inspectorBody" class="inspector-body"></div>
     </aside>
+
+    <!-- Examples menu -->
+    <div id="examplesMenu" class="menu hidden" style="left:auto; right:auto;"></div>
 
     <!-- Export menu -->
     <div id="exportMenu" class="menu hidden">

@@ -179,6 +179,31 @@ def main():
             png_size = page.evaluate("async () => (await window.mrr.exportPNG(window.app.scene,{pxPerMm:2})).size")
             check("PNG export returns image data", png_size > 1000, f"{png_size} bytes")
 
+            # 12. Every built-in example loads cleanly
+            for eid in ["pine-hollow", "n-spur", "ho-industrial", "empty-4x8"]:
+                n = page.evaluate("(id) => { window.app.loadExample(id); return window.app.scene.pieces.length; }", eid)
+                check(f"example '{eid}' loads", n and n > 0, str(n))
+
+            # 13. Road tool draws a road with a centre line
+            road = page.evaluate("""() => { const a=window.app; a.newLayout(); a.setTool('road');
+                a.roadPathDown({x:0,y:0}); a.roadPathDown({x:400,y:80}); a.roadPathDown({x:800,y:0}); a.finishRoadPath();
+                const r=a.scene.pieces.find(p=>p.kind==='road'); return r ? {ok:true, center:r.center, w:r.width} : {ok:false}; }""")
+            check("road tool creates a road", road["ok"], str(road))
+
+            # 14. Close-gaps bridges an open loop with flex
+            gap = page.evaluate("""() => { const a=window.app, lib=window.__lib; a.newLayout();
+                const curve=lib.systems.find(s=>s.id==='atlas-ho-code100').parts.find(x=>x.name.includes('Curve 18')).id;
+                const str=lib.systems.find(s=>s.id==='atlas-ho-code100').parts.find(x=>x.name.includes('Straight 9')).id;
+                a.selectPart(str); a.placeMove({x:0,y:0}); a.placeDown({x:0,y:0});
+                for(let i=0;i<2;i++) a.appendChain(str);
+                for(let i=0;i<6;i++) a.appendChain(curve);
+                for(let i=0;i<3;i++) a.appendChain(str);
+                for(let i=0;i<5;i++) a.appendChain(curve);
+                a.recomputeFree(); const before=a.freeConns.length;
+                const closed=a.closeGaps(2000); a.recomputeFree();
+                return { before, closed, after:a.freeConns.length }; }""")
+            check("close-gaps joins open ends with flex", gap["closed"] >= 1 and gap["after"] < gap["before"], str(gap))
+
             # Final console-error sweep
             check("no console errors during the whole session", not console_errors, "; ".join(console_errors[:5]))
 

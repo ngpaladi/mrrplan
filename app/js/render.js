@@ -4,7 +4,7 @@
 
 import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
-import { worldSegments, flexCenterline, worldConnectors, pieceStyle, centerlinePolyline } from "./model.js";
+import { worldSegments, flexCenterline, worldConnectors, pieceStyle, centerlinePolyline, pathCenterline } from "./model.js";
 import { getPart } from "./library.js";
 import { MATERIALS } from "./model.js";
 
@@ -57,6 +57,7 @@ export function render(ctx, view) {
   for (const p of scene.pieces) if (p.kind === "room") drawRoom(ctx, cam, p, view);
   for (const p of scene.pieces) if (p.kind === "table") drawTable(ctx, cam, p, view);
   for (const p of scene.pieces) if (p.kind === "area") drawArea(ctx, cam, p, view);
+  for (const p of scene.pieces) if (p.kind === "road") drawRoad(ctx, cam, p, view);
   for (const p of scene.pieces) if (p.kind === "structure") drawStructure(ctx, cam, p, view);
 
   drawTrackLayers(ctx, cam, scene.pieces, view);
@@ -213,6 +214,31 @@ function hashJitter(x, y) {
   const h2 = Math.sin(x * 39.346 + y * 11.135) * 24634.6345;
   const f2 = h2 - Math.floor(h2);
   return { x: f * 2 - 1, y: f2 * 2 - 1 };
+}
+
+function drawRoad(ctx, cam, r, view) {
+  const pts = pathCenterline(r.nodes);
+  if (pts.length < 2) return;
+  const w = r.width * cam.zoom;
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  // dark shoulder / kerb
+  ctx.strokeStyle = darken(r.color || "#8f9296", 0.32);
+  ctx.lineWidth = w + Math.max(1.5, w * 0.08);
+  strokePolyline(ctx, cam, pts);
+  // asphalt
+  ctx.strokeStyle = r.color || "#8f9296";
+  ctx.lineWidth = w;
+  strokePolyline(ctx, cam, pts);
+  // dashed centre line
+  if (r.center && w > 8) {
+    ctx.strokeStyle = "#e8c33a";
+    ctx.lineWidth = Math.max(1, w * 0.06);
+    ctx.setLineDash([w * 0.5, w * 0.5]);
+    strokePolyline(ctx, cam, pts);
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
 }
 
 function drawStructure(ctx, cam, b, view) {
@@ -566,6 +592,10 @@ function drawSelection(ctx, cam, scene, selection) {
       p.points.forEach((pt, i) => { const s = Cam.toScreen(cam, pt); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
       ctx.closePath();
       ctx.stroke();
+    } else if (p.kind === "road") {
+      ctx.lineWidth = Math.max(6, p.width * 1.15 * cam.zoom);
+      ctx.strokeStyle = THEME.accentSoft; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.setLineDash([]);
+      strokePolyline(ctx, cam, pathCenterline(p.nodes));
     }
   }
   ctx.restore();

@@ -29,8 +29,13 @@ your benchwork and room, add scenery and buildings, and export a
   feet-and-inches, or **prototype "scale" feet / metres** for the selected scale.
 - **Benchwork & rooms** — draw baseboards/tables and a room outline to plan your
   space.
-- **Scenery** — fill areas with grass, water, forest, road, concrete, dirt or
-  yard ballast, and drop building footprints — for artful, magazine-style plans.
+- **Scenery** — fill areas with grass, water, forest (with trees), concrete,
+  dirt or yard ballast; draw **roads with a dashed centre line**; and drop
+  building footprints — for artful, magazine-style plans.
+- **Close gaps** — bridge nearby open track ends with an exact flex piece in one
+  click, to close a loop or passing siding.
+- **Built-in examples** — load a ready-made scenic oval, N-scale branch, or HO
+  switching layout from the **Examples** menu and start from there.
 - **Text labels**, a **measuring tool**, unlimited **undo/redo**, and
   **autosave** to your browser.
 - **Save / open** projects as a portable `.mrrplan.json` file.
@@ -63,7 +68,7 @@ That's it — no Node, no bundler.
 | Select / move | **V**, then click or drag |
 | Lay track | **B**, pick a part, click on the canvas |
 | Flex track | **F**, click points, double-click to finish |
-| Baseboard / room / scenery / building | **T** / **R** / **S** / **G**, then drag or click corners |
+| Baseboard / room / scenery / road / building | **T** / **R** / **S** / **O** / **G**, then drag or click |
 | Text label | **X** |
 | Measure | **D**, click two points |
 | Rotate held/selected track | **R** or **[** / **]** (Shift reverses) |
@@ -146,10 +151,9 @@ libraries/*.toml  ──build_libraries.py──▶  app/data/libraries.json
 | `app/js/snap.js` | grid + connector snapping |
 | `app/js/render.js` | Canvas renderer (ballast, ties, rails, scenery) |
 | `app/js/export.js` | SVG + PNG export |
-| `app/js/tools.js`* / `main.js` | tools, events, undo/redo, controller |
+| `app/js/examples.js` | built-in starter layouts |
+| `app/js/main.js` | tools, events, undo/redo, controller |
 | `app/js/ui.js` | library palette + context inspector |
-
-\* tool logic lives in `main.js`.
 
 ---
 

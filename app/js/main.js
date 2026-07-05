@@ -4,7 +4,7 @@ import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
 import { loadLibraries, getPart, scaleRatio } from "./library.js";
 import {
-  newScene, makeTrack, makeFlex, makeTable, makeRoom, makeText, makeArea, makeStructure,
+  newScene, makeTrack, makeFlex, makeTable, makeRoom, makeText, makeArea, makeStructure, makeRoad,
   worldConnectors, freeConnectors, flexCenterline, findPiece, pieceLength, uid, MATERIALS,
 } from "./model.js";
 import { render } from "./render.js";
@@ -14,10 +14,11 @@ import { formatLength } from "./units.js";
 import { buildLibrary, renderInspector } from "./ui.js";
 import * as IO from "./io.js";
 import { exportPNG, exportSVG } from "./export.js";
+import { EXAMPLES, buildExample } from "./examples.js";
 
 const TOOL_NAMES = {
   select: "Select", place: "Track", flex: "Flex", table: "Table",
-  room: "Room", area: "Scenery", structure: "Building", text: "Text", measure: "Measure",
+  room: "Room", area: "Scenery", road: "Road", structure: "Building", text: "Text", measure: "Measure",
 };
 
 class App {
@@ -46,6 +47,7 @@ class App {
     this.flexNodes = [];      // committed flex nodes (world)
     this.roomPoints = [];
     this.areaPoints = [];
+    this.roadNodes = [];
     this.areaMaterial = "grass";
     this.rubber = null;
     this.measure = null;
@@ -70,6 +72,22 @@ class App {
     document.getElementById("btnRedo").onclick = () => this.redo();
     document.getElementById("btnNew").onclick = () => this.newLayout();
     document.getElementById("btnOpen").onclick = () => this.openProject();
+
+    const exBtn = document.getElementById("btnExamples");
+    const exMenu = document.getElementById("examplesMenu");
+    exMenu.innerHTML = EXAMPLES.map((e) =>
+      `<button data-ex="${e.id}"><b>${e.name}</b> <span style="color:var(--ink-dim)">· ${e.scale}</span>` +
+      `<br><span style="font-size:11px;color:var(--ink-dim)">${e.desc}</span></button>`).join("");
+    exBtn.onclick = (e) => {
+      e.stopPropagation();
+      const r = exBtn.getBoundingClientRect();
+      exMenu.style.left = `${r.left}px`; exMenu.style.top = "50px"; exMenu.style.right = "auto";
+      exMenu.classList.toggle("hidden");
+      document.getElementById("exportMenu").classList.add("hidden");
+    };
+    exMenu.querySelectorAll("button").forEach((b) =>
+      b.addEventListener("click", () => { exMenu.classList.add("hidden"); this.loadExample(b.dataset.ex); }));
+    document.body.addEventListener("click", () => exMenu.classList.add("hidden"));
     document.getElementById("btnSave").onclick = () => IO.downloadProject(this.scene);
 
     const exportBtn = document.getElementById("btnExport");
@@ -128,7 +146,8 @@ class App {
       } : null,
       rubber: this.rubber
         || (this.roomPoints.length ? { kind: "poly", points: [...this.roomPoints, this.cursorWorld] } : null)
-        || (this.areaPoints.length ? { kind: "poly", points: [...this.areaPoints, this.cursorWorld] } : null),
+        || (this.areaPoints.length ? { kind: "poly", points: [...this.areaPoints, this.cursorWorld] } : null)
+        || (this.roadNodes.length ? { kind: "poly", points: [...this.roadNodes, this.cursorWorld] } : null),
       measure: this.measure,
     };
     render(ctx, { cam: this.cam, scene: this.scene, w: this.w, h: this.h, ui });
@@ -137,7 +156,7 @@ class App {
   // ---- tools ---------------------------------------------------------------
   setTool(name) {
     this.tool = name;
-    this.flexNodes = []; this.roomPoints = []; this.areaPoints = []; this.rubber = null;
+    this.flexNodes = []; this.roomPoints = []; this.areaPoints = []; this.roadNodes = []; this.rubber = null;
     if (name !== "measure") this.measure = null;
     this.snapTarget = null;
     if (name === "place") {
@@ -162,6 +181,7 @@ class App {
       case "table": return "Drag to draw a baseboard";
       case "room": return "Click corners · double-click to close";
       case "area": return `Scenery: ${(MATERIALS[this.areaMaterial] || {}).name || "Grass"} · click corners · double-click to fill`;
+      case "road": return "Click to route a road · double-click to finish";
       case "structure": return "Drag to place a building";
       case "text": return "Click to place a label";
       case "measure": return "Click two points to measure";
@@ -231,6 +251,7 @@ class App {
       case "table": return this.tableDown(world);
       case "room": return this.roomDown(world);
       case "area": return this.areaDown(world);
+      case "road": return this.roadPathDown(world);
       case "structure": return this.structureDown(world);
       case "text": return this.textDown(world);
       case "measure": return this.measureDown(world);
@@ -252,7 +273,7 @@ class App {
       case "place": this.placeMove(world); break;
       case "flex": this.requestRender(); break;
       case "table": case "structure": if (this.rubber) { this.rubber.b = gridSnapPoint(world, this.scene.grid); this.requestRender(); } break;
-      case "room": case "area": this.requestRender(); break;
+      case "room": case "area": case "road": this.requestRender(); break;
       case "measure": if (this.measure && !this.measure.done) { this.measure.b = world; this.measure.label = this.lenLabel(this.measure.a, this.measure.b); this.requestRender(); } break;
     }
   }
@@ -269,14 +290,15 @@ class App {
     if (this.tool === "flex") this.finishFlex();
     if (this.tool === "room") this.finishRoom();
     if (this.tool === "area") this.finishArea();
+    if (this.tool === "road") this.finishRoadPath();
   }
 
   // ---- select tool ---------------------------------------------------------
   selectDown(world, scr, e) {
     const hit = hitTest(this.scene, world, this.tolWorld(7));
     if (hit) {
-      // node editing for flex
-      if (hit.kind === "flex") {
+      // node editing for flex track and roads
+      if (hit.kind === "flex" || hit.kind === "road") {
         const ni = this.flexNodeAt(hit, world);
         if (ni >= 0) {
           if (!this.selection.has(hit.id)) { this.selection = new Set([hit.id]); }
@@ -311,8 +333,10 @@ class App {
     if (this.drag.mode === "node") {
       this.drag.moved = true;
       let np = gridSnapPoint(world, this.scene.grid);
-      const snap = snapPointToConnector(world, this.freeConns, this.tolWorld(12));
-      if (snap) np = { x: snap.x, y: snap.y };
+      if (this.drag.piece.kind === "flex") {
+        const snap = snapPointToConnector(world, this.freeConns, this.tolWorld(12));
+        if (snap) np = { x: snap.x, y: snap.y };
+      }
       this.drag.piece.nodes[this.drag.index] = np;
       this.requestRender(); return;
     }
@@ -454,6 +478,18 @@ class App {
   }
   setAreaMaterial(m) { this.areaMaterial = m; this.setHint(this.defaultHint()); this.renderInspector(); }
 
+  // ---- road tool -----------------------------------------------------------
+  roadPathDown(world) { this.roadNodes.push(gridSnapPoint(world, this.scene.grid)); this.setHint(`Road: ${this.roadNodes.length} point(s) · double-click to finish`); this.requestRender(); }
+  finishRoadPath() {
+    if (this.roadNodes.length >= 2) {
+      const nodes = [...this.roadNodes];
+      const width = Math.max(30, 7300 / scaleRatio(this.scene.scaleId));
+      const road = makeRoad(nodes, width);
+      this.mutate(() => this.scene.pieces.push(road));
+    }
+    this.roadNodes = []; this.setHint(this.defaultHint()); this.requestRender();
+  }
+
   // ---- building tool -------------------------------------------------------
   structureDown(world) { const p = gridSnapPoint(world, this.scene.grid); this.rubber = { kind: "rect", a: p, b: p }; this.drag = { mode: "structure" }; }
   structureUp() {
@@ -505,6 +541,55 @@ class App {
     return piece;
   }
 
+  // Bridge nearby, facing free track ends with an exact flex piece. Great for
+  // closing a loop or a passing siding. Returns the number of gaps closed.
+  closeGaps(maxGapMm = 1200) {
+    this.recomputeFree();
+    const conns = this.freeConns.slice();
+    const used = new Set();
+    const joins = [];
+    for (let i = 0; i < conns.length; i++) {
+      if (used.has(i)) continue;
+      const a = conns[i];
+      let best = null;
+      for (let j = i + 1; j < conns.length; j++) {
+        if (used.has(j)) continue;
+        const b = conns[j];
+        if (a.pieceId === b.pieceId) continue;
+        const D = Math.hypot(b.x - a.x, b.y - a.y);
+        if (D > maxGapMm || D < 0.5) continue;
+        const va = G.dir(a.a), vb = G.dir(b.a);        // outward directions
+        const toB = { x: (b.x - a.x) / D, y: (b.y - a.y) / D };
+        // ends must face each other: A points toward B, B points toward A
+        if (G.dot(va, toB) < 0.15) continue;
+        if (G.dot(vb, { x: -toB.x, y: -toB.y }) < 0.15) continue;
+        if (!best || D < best.D) best = { j, b, D, va, vb };
+      }
+      if (best) {
+        used.add(i); used.add(best.j);
+        joins.push({ a, b: best.b, va: best.va, vb: best.vb, D: best.D });
+      }
+    }
+    if (!joins.length) return 0;
+    const flexId = this.firstFlexPart();
+    this.mutate(() => {
+      for (const jn of joins) {
+        const d = Math.max(jn.D / 3, 8);
+        const nodes = [
+          { x: jn.a.x, y: jn.a.y },
+          { x: jn.a.x + jn.va.x * d, y: jn.a.y + jn.va.y * d },
+          { x: jn.b.x + jn.vb.x * d, y: jn.b.y + jn.vb.y * d },
+          { x: jn.b.x, y: jn.b.y },
+        ];
+        const flex = makeFlex(flexId, nodes);
+        const srcPart = getPart(findPiece(this.scene, jn.a.pieceId)?.partId);
+        if (srcPart) flex.gauge_mm = srcPart.gauge_mm;
+        this.scene.pieces.push(flex);
+      }
+    });
+    return joins.length;
+  }
+
   // ---- misc actions --------------------------------------------------------
   deleteSelection() {
     if (!this.selection.size) return;
@@ -531,6 +616,16 @@ class App {
     this.undoStack.push(this.clone()); this.redoStack = [];
     this.scene = newScene(); this.selection.clear();
     this.changed(); this.fitView(); if (this._redrawLibrary) this._redrawLibrary();
+  }
+
+  loadExample(id) {
+    const scene = buildExample(id);
+    if (!scene) return;
+    if (this.scene.pieces.length && !window.confirm("Load this example? Unsaved work in this tab will be lost.")) return;
+    this.undoStack.push(this.clone()); this.redoStack = [];
+    this.scene = scene; this.selection.clear();
+    this.changed(); this.fitView();
+    if (this._redrawLibrary) this._redrawLibrary();
   }
 
   async openProject() {
@@ -580,6 +675,7 @@ class App {
       else if (p.kind === "flex") for (const n of p.nodes) grow(n.x, n.y);
       else if (p.kind === "table" || p.kind === "structure") { grow(p.x, p.y); grow(p.x + p.w, p.y + p.h); }
       else if (p.kind === "room" || p.kind === "area") for (const n of p.points) grow(n.x, n.y);
+      else if (p.kind === "road") for (const n of p.nodes) grow(n.x, n.y);
       else if (p.kind === "text") grow(p.x, p.y);
     }
     if (!isFinite(b.minx)) b = { minx: -300, miny: -200, maxx: 1200, maxy: 800 };
@@ -620,6 +716,7 @@ class App {
       case "t": this.setTool("table"); break;
       case "r": if (this.tool === "place" || this.tool === "select") this.rotateContext(e.shiftKey ? -15 : 15); else this.setTool("room"); break;
       case "s": this.setTool("area"); break;
+      case "o": this.setTool("road"); break;
       case "g": this.setTool("structure"); break;
       case "x": this.setTool("text"); break;
       case "d": this.setTool("measure"); break;
@@ -628,7 +725,7 @@ class App {
       case "]": this.rotateContext(15); break;
       case "0": this.fitView(); break;
       case "delete": case "backspace": e.preventDefault(); this.deleteSelection(); break;
-      case "enter": if (this.tool === "flex") this.finishFlex(); else if (this.tool === "room") this.finishRoom(); else if (this.tool === "area") this.finishArea(); break;
+      case "enter": if (this.tool === "flex") this.finishFlex(); else if (this.tool === "room") this.finishRoom(); else if (this.tool === "area") this.finishArea(); else if (this.tool === "road") this.finishRoadPath(); break;
       case "escape": this.onEscape(); break;
     }
   }
@@ -649,6 +746,7 @@ class App {
     if (this.tool === "flex" && this.flexNodes.length) { this.flexNodes = []; this.requestRender(); return; }
     if (this.tool === "room" && this.roomPoints.length) { this.roomPoints = []; this.requestRender(); return; }
     if (this.tool === "area" && this.areaPoints.length) { this.areaPoints = []; this.requestRender(); return; }
+    if (this.tool === "road" && this.roadNodes.length) { this.roadNodes = []; this.requestRender(); return; }
     if (this.measure) { this.measure = null; this.requestRender(); return; }
     if (this.selection.size) { this.selection.clear(); this.renderInspector(); this.requestRender(); return; }
     this.setTool("select");

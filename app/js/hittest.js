@@ -1,12 +1,12 @@
 // hittest.js — pick the topmost piece under a world point.
 
 import * as G from "./geometry.js";
-import { centerlinePolyline, pieceStyle } from "./model.js";
+import { centerlinePolyline, pieceStyle, pathCenterline } from "./model.js";
 
 // worldTol: pick tolerance in mm (usually a few px worth).
 export function hitTest(scene, world, worldTol) {
   // Topmost first (reverse of paint order): text over track over buildings…
-  for (const kind of ["text", "track", "flex", "structure", "table", "area", "room"]) {
+  for (const kind of ["text", "track", "flex", "structure", "road", "table", "area", "room"]) {
     for (let i = scene.pieces.length - 1; i >= 0; i--) {
       const p = scene.pieces[i];
       if (p.kind !== kind) continue;
@@ -37,6 +37,12 @@ export function hitPiece(p, world, worldTol) {
   if (p.kind === "structure") {
     const local = G.inverseTransform(world, { x: p.x, y: p.y, rot: p.rot, mirror: false });
     return local.x >= -worldTol && local.y >= -worldTol && local.x <= p.w + worldTol && local.y <= p.h + worldTol;
+  }
+  if (p.kind === "road") {
+    const tol = Math.max(worldTol, p.width / 2);
+    const pts = pathCenterline(p.nodes);
+    for (let i = 1; i < pts.length; i++) if (G.pointToSegment(world, pts[i - 1], pts[i]).dist <= tol) return true;
+    return false;
   }
   if (p.kind === "area") {
     return pointInPolygon(world, p.points);
@@ -69,6 +75,9 @@ export function hitBox(scene, box) {
     if (p.kind === "track" || p.kind === "flex") {
       const pts = centerlinePolyline(p, 12);
       if (pts.some((pt) => inBox(pt, box))) ids.push(p.id);
+      continue;
+    } else if (p.kind === "road") {
+      if (p.nodes.some((pt) => inBox(pt, box))) ids.push(p.id);
       continue;
     } else if (p.kind === "table" || p.kind === "structure") {
       ref = { x: p.x + p.w / 2, y: p.y + p.h / 2 };
