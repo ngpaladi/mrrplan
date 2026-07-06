@@ -51,6 +51,30 @@ export function snapTrackPiece(piece, freeConns, thresholdMm) {
   return { transform, from: best.from, to: best.to, dist: best.dist };
 }
 
+// Align a local connector {x,y,a} to a fixed target; returns {x,y,rot}.
+export function alignByLocalConn(localConn, target) {
+  const rot = G.normAngle((target.a + 180) - localConn.a);
+  const rotated = G.rotate({ x: localConn.x, y: localConn.y }, rot);
+  return { x: target.x - rotated.x, y: target.y - rotated.y, rot };
+}
+
+// Snap an entity described by local connectors + its current transform onto the
+// nearest free connector. Used for modules.
+export function snapByLocalConns(localConns, transform, freeConns, thresholdMm) {
+  let best = null;
+  for (let i = 0; i < localConns.length; i++) {
+    const lc = localConns[i];
+    const wp = G.applyTransform(lc, { x: transform.x, y: transform.y, rot: transform.rot, mirror: false });
+    for (const target of freeConns) {
+      const d = Math.hypot(wp.x - target.x, wp.y - target.y);
+      if (d > thresholdMm) continue;
+      if (!best || d < best.dist) best = { dist: d, from: i, to: target };
+    }
+  }
+  if (!best) return null;
+  return { transform: alignByLocalConn(localConns[best.from], best.to), from: best.from, to: best.to };
+}
+
 // Snap a free world point to the nearest free connector (for flex drawing).
 export function snapPointToConnector(pt, freeConns, thresholdMm) {
   let best = null;

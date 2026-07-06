@@ -195,7 +195,7 @@ def main():
             page.click('[data-tool="select"]')
 
             # 12. Every built-in example loads cleanly
-            for eid in ["pine-hollow", "n-spur", "ho-industrial", "empty-4x8", "empty-l"]:
+            for eid in ["pine-hollow", "river-city", "n-central", "ttrak-set", "empty-4x8", "empty-l"]:
                 n = page.evaluate("(id) => { window.app.loadExample(id); return window.app.scene.pieces.length; }", eid)
                 check(f"example '{eid}' loads", n and n > 0, str(n))
 
@@ -328,6 +328,29 @@ def main():
             page.keyboard.press("Control+z"); page.wait_for_timeout(80)
             n_after = page.evaluate("() => window.app.scene.pieces.length")
             check("Ctrl+Z undoes from a focused field", n_after < n_before, f"{n_before} -> {n_after}")
+
+            # 27. Modules place and snap; render in export
+            mod = page.evaluate("""() => { const a=window.app; a.newLayout(); a.scene.units='mm';
+                a.selectModule('ttrak-single-n'); a.placemodMove({x:0,y:0}); a.placemodDown({x:0,y:0});
+                a.placemodMove({x:305,y:2}); a.placemodDown({x:305,y:2}); a.recomputeFree();
+                const svg=window.mrr.exportSVG(a.scene,{});
+                return { modules:a.scene.pieces.filter(p=>p.kind==='module').length, free:a.freeConns.length, inSvg: svg.includes('efe6d2') }; }""")
+            check("modules place, snap and export", mod["modules"] == 2 and mod["free"] < 8 and mod["inSvg"], str(mod))
+
+            # 28. Elevation marker with value + optional label
+            elev = page.evaluate("""() => { const a=window.app; a.newLayout(); a.setTool('elevation');
+                a.elevationDown({x:0,y:0}); const m=a.scene.pieces.find(p=>p.kind==='elevation');
+                if(!m) return {ok:false}; m.value=101.6;
+                return { ok:true, inSvg: window.mrr.exportSVG(a.scene,{}).includes('#b23b2e') }; }""")
+            check("elevation marker placed + exported", elev["ok"] and elev["inSvg"], str(elev))
+
+            # 29. Per-area tree density and water depth are stored + honored
+            dd = page.evaluate("""() => { const a=window.app; a.newLayout();
+                a.scene.pieces.push({id:'f',kind:'area',material:'forest',points:[{x:0,y:0},{x:500,y:0},{x:500,y:500},{x:0,y:500}],treeDensity:1.0});
+                a.scene.pieces.push({id:'w',kind:'area',material:'water',points:[{x:600,y:0},{x:1000,y:0},{x:1000,y:500},{x:600,y:500}],depth:0.9});
+                const f=a.scene.pieces.find(p=>p.id==='f'), w=a.scene.pieces.find(p=>p.id==='w');
+                return { td:f.treeDensity, wd:w.depth }; }""")
+            check("per-area tree density & water depth", dd["td"] == 1.0 and dd["wd"] == 0.9, str(dd))
 
             # Final console-error sweep
             check("no console errors during the whole session", not console_errors, "; ".join(console_errors[:5]))

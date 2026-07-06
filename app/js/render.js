@@ -4,10 +4,11 @@
 
 import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
-import { worldSegments, flexCenterline, worldConnectors, pieceStyle, centerlinePolyline, pathCenterline } from "./model.js";
-import { getPart } from "./library.js";
+import { worldSegments, flexCenterline, worldConnectors, pieceStyle, centerlinePolyline, pathCenterline, moduleThroughPaths, moduleFootprint, moduleStyle } from "./model.js";
+import { getPart, scaleRatio, getModule } from "./library.js";
 import { MATERIALS, ROAD_STYLES } from "./model.js";
 import { pointInPolygon } from "./hittest.js";
+import { formatLength } from "./units.js";
 
 const THEME = {
   paper: "#f4f2ec",
@@ -64,6 +65,7 @@ export function render(ctx, view) {
   // Layers: room walls, table surfaces, scenery areas, buildings, then track.
   for (const p of scene.pieces) if (p.kind === "room") drawRoom(ctx, cam, p, view);
   for (const p of scene.pieces) if (p.kind === "table") drawTable(ctx, cam, p, view);
+  for (const p of scene.pieces) if (p.kind === "module") drawModuleFootprint(ctx, cam, p);
   for (const p of scene.pieces) if (p.kind === "area") drawArea(ctx, cam, p, view);
   for (const p of scene.pieces) if (p.kind === "road") drawRoad(ctx, cam, p, view);
   for (const p of scene.pieces) if (p.kind === "structure") drawStructure(ctx, cam, p, view);
@@ -71,17 +73,26 @@ export function render(ctx, view) {
   // Bridges where track crosses water: deck under the track, structure over it.
   const bridges = computeBridgeSpans(scene);
   drawBridgeDecks(ctx, cam, bridges);
+  for (const p of scene.pieces) if (p.kind === "module") for (const path of moduleThroughPaths(p)) drawTrackPath(ctx, cam, path, moduleStyle(p));
   drawTrackLayers(ctx, cam, scene, view);
   drawBridgeSides(ctx, cam, bridges);
   drawTunnelPortals(ctx, cam, scene);
 
   for (const p of scene.pieces) if (p.kind === "text") drawText(ctx, cam, p, view);
+  for (const p of scene.pieces) if (p.kind === "elevation") drawElevation(ctx, cam, p, scene);
 
   // Free connector affordances.
   if (ui.showFree && ui.freeConns) drawFreeConnectors(ctx, cam, ui.freeConns);
 
   // Ghost (piece being placed) + snap hint.
   if (ui.ghost) drawGhost(ctx, cam, ui.ghost, view);
+  if (ui.moduleGhost) {
+    ctx.save(); ctx.globalAlpha = 0.6;
+    drawModuleFootprint(ctx, cam, ui.moduleGhost);
+    for (const path of moduleThroughPaths(ui.moduleGhost)) drawTrackPath(ctx, cam, path, moduleStyle(ui.moduleGhost));
+    ctx.restore();
+    for (const c of worldConnectors(ui.moduleGhost)) { const s = Cam.toScreen(cam, c); ctx.beginPath(); ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2); ctx.fillStyle = THEME.accent; ctx.fill(); }
+  }
   if (ui.snapTarget) drawSnapTarget(ctx, cam, ui.snapTarget);
 
   // Flex drawing preview.
@@ -191,6 +202,29 @@ function drawTablePoly(ctx, cam, t, view) {
   ctx.restore();
 }
 
+function drawModuleFootprint(ctx, cam, m) {
+  const pts = moduleFootprint(m);
+  if (pts.length < 4) return;
+  const spec = getModule(m.moduleId);
+  ctx.save();
+  const sp = pts.map((p) => Cam.toScreen(cam, p));
+  ctx.beginPath(); sp.forEach((s, i) => (i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y))); ctx.closePath();
+  ctx.shadowColor = THEME.shadow; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+  ctx.fillStyle = "#efe6d2"; ctx.fill();
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.lineWidth = 2; ctx.strokeStyle = "#3b6ea5"; ctx.setLineDash([7, 4]); ctx.stroke(); ctx.setLineDash([]);
+  if (spec) {
+    let cx = 0, cy = 0; for (const s of sp) { cx += s.x; cy += s.y; } cx /= sp.length; cy /= sp.length;
+    ctx.fillStyle = "rgba(45,60,88,0.75)";
+    ctx.font = "600 12px 'Inter', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.fillText(spec.name, cx, cy - 2);
+    ctx.font = "10px 'Inter', system-ui, sans-serif"; ctx.textBaseline = "top";
+    ctx.fillText(`${spec.system} · ${spec.scale}`, cx, cy + 2);
+    ctx.textAlign = "start";
+  }
+  ctx.restore();
+}
+
 function drawRoom(ctx, cam, r, view) {
   if (r.points.length < 2) return;
   ctx.save();
@@ -256,9 +290,10 @@ function drawArea(ctx, cam, a, view) {
   // Water depth: darken the interior so the centre reads as deeper water.
   if (mat.deep) {
     path(); ctx.save(); ctx.clip();
+    const dp = a.depth != null ? a.depth : 0.55;
     const rg = ctx.createRadialGradient(cx, cy, maxR * 0.06, cx, cy, maxR * 0.98);
-    rg.addColorStop(0, rgba(darken(mat.fill, 0.42), 0.66));
-    rg.addColorStop(0.5, rgba(darken(mat.fill, 0.26), 0.34));
+    rg.addColorStop(0, rgba(darken(mat.fill, 0.3 + dp * 0.3), Math.min(0.9, 0.15 + dp)));
+    rg.addColorStop(0.5, rgba(darken(mat.fill, 0.2 + dp * 0.18), Math.min(0.6, dp * 0.6)));
     rg.addColorStop(1, rgba(darken(mat.fill, 0.2), 0));
     ctx.fillStyle = rg;
     ctx.fillRect(minx - 4, miny - 4, (maxx - minx) + 8, (maxy - miny) + 8);
@@ -287,13 +322,19 @@ function drawContours(ctx, sp, cx, cy, n) {
   ctx.restore();
 }
 
+// Map a 0..1 density to a tree spacing in mm (dense = small spacing).
+export function treeStep(density) {
+  const d = density == null ? 0.75 : density;
+  return Math.max(42, 165 - d * 118);
+}
+
 function drawForestTufts(ctx, cam, a) {
   ctx.save();
   ctx.clip();
   let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
   for (const p of a.points) { minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); }
-  const step = 78; // mm between trees — dense canopy
-  const rPx = Math.max(2.2, 30 * cam.zoom);
+  const step = treeStep(a.treeDensity); // mm between trees
+  const rPx = Math.max(2.2, step * 0.4 * cam.zoom);
   for (let x = minx; x <= maxx; x += step) {
     for (let y = miny; y <= maxy; y += step) {
       const j = hashJitter(x, y);
@@ -584,6 +625,29 @@ function drawText(ctx, cam, t, view) {
   ctx.restore();
 }
 
+export function elevLabel(m, scene) {
+  if (m.label) return m.label;
+  const metric = /mm|cm|^m$|scale-m/.test(scene.units);
+  const v = formatLength(m.value || 0, metric ? "mm" : "in", scaleRatio(scene.scaleId));
+  return (m.value > 0 ? "+" : "") + v;
+}
+
+function drawElevation(ctx, cam, m, scene) {
+  const s = Cam.toScreen(cam, m);
+  const label = elevLabel(m, scene);
+  ctx.save();
+  ctx.fillStyle = "#c0392b";
+  ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - 6, s.y - 11); ctx.lineTo(s.x + 6, s.y - 11); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.beginPath(); ctx.arc(s.x, s.y, 2, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.font = "600 11px 'Inter', system-ui, sans-serif";
+  const tw = ctx.measureText(label).width;
+  ctx.fillStyle = "rgba(255,255,255,0.94)"; roundRect(ctx, s.x + 8, s.y - 22, tw + 9, 16, 3); ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.15)"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = "#b23b2e"; ctx.textBaseline = "middle"; ctx.fillText(label, s.x + 12.5, s.y - 13.5);
+  ctx.restore();
+}
+
 // ---- Track (multi-pass for continuous look) ---------------------------------
 // All track dimensions are derived from real prototype sizes divided by the
 // model scale ratio, so the drawn width is genuinely to scale in every scale.
@@ -826,7 +890,28 @@ function strokeOffsetPolyline(ctx, cam, pts, off) {
 }
 
 function drawTies(ctx, cam, piece, st) {
-  const pts = centerlinePolyline(piece, 3);
+  drawTiesPolyline(ctx, cam, centerlinePolyline(piece, 3), st);
+}
+
+// Ballast + ties + rails along an arbitrary world polyline (used by modules).
+function drawTrackPath(ctx, cam, pts, st) {
+  if (pts.length < 2) return;
+  const z = cam.zoom, d = trackDims(st);
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = lighten(st.ballast, 0.18); ctx.lineWidth = Math.max(2.5, d.ballastToe * z); strokePolyline(ctx, cam, pts);
+  ctx.strokeStyle = st.ballast; ctx.lineWidth = Math.max(2, d.ballastTop * z); strokePolyline(ctx, cam, pts);
+  if (z > 0.18) drawTiesPolyline(ctx, cam, pts, st);
+  if (z > 0.05) {
+    ctx.strokeStyle = st.rail; ctx.lineCap = "butt";
+    ctx.lineWidth = Math.max(0.7, Math.min(3.4, d.railHead * z * 2.2));
+    strokeOffsetPolyline(ctx, cam, pts, st.gauge / 2);
+    strokeOffsetPolyline(ctx, cam, pts, -st.gauge / 2);
+  }
+  ctx.restore();
+}
+
+function drawTiesPolyline(ctx, cam, pts, st) {
   if (pts.length < 2) return;
   const d = trackDims(st);
   const spacing = d.tieSpacing;        // mm between ties (to scale)
@@ -1004,6 +1089,11 @@ function drawSelection(ctx, cam, scene, selection) {
       ctx.lineWidth = Math.max(6, p.width * 1.15 * cam.zoom);
       ctx.strokeStyle = THEME.accentSoft; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.setLineDash([]);
       strokePolyline(ctx, cam, pathCenterline(p.nodes));
+    } else if (p.kind === "module") {
+      ctx.lineWidth = 2.5; ctx.strokeStyle = THEME.accent; ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      moduleFootprint(p).forEach((pt, i) => { const s = Cam.toScreen(cam, pt); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
+      ctx.closePath(); ctx.stroke();
     }
   }
   ctx.restore();

@@ -1,7 +1,7 @@
 // model.js — the scene graph: pieces, world-space geometry, connections.
 
 import * as G from "./geometry.js";
-import { getPart, partGeometry, partStyle, geomLength, scaleRatio } from "./library.js";
+import { getPart, partGeometry, partStyle, geomLength, scaleRatio, getModule } from "./library.js";
 
 let COUNTER = 1;
 export function uid(prefix = "p") {
@@ -56,6 +56,47 @@ export function makeRoom(points) {
 
 export function makeText(x, y, text, size = 240) {
   return { id: uid("txt"), kind: "text", x, y, text, size, rot: 0, color: "#20242b" };
+}
+
+// An elevation benchmark at a track point (value in mm, optional label).
+export function makeElevation(x, y, valueMm = 0) {
+  return { id: uid("elev"), kind: "elevation", x, y, value: valueMm, label: "" };
+}
+
+// A placeable modular-layout unit (T-Trak, NTRAK, Free-mo…).
+export function makeModule(moduleId, x, y, rot = 0) {
+  return { id: uid("mod"), kind: "module", moduleId, x, y, rot };
+}
+
+// Local mainline endpoints of a module spec: [{x,y,a}].
+export function moduleLocalConns(module) {
+  const spec = getModule(module.moduleId);
+  return spec ? spec.endpoints : [];
+}
+
+// World-space through-track polylines for a module (for drawing).
+export function moduleThroughPaths(module) {
+  const spec = getModule(module.moduleId);
+  if (!spec) return [];
+  const t = { x: module.x, y: module.y, rot: module.rot, mirror: false };
+  return spec.tracks.map((tr) => [
+    G.applyTransform(spec.endpoints[tr.a], t),
+    G.applyTransform(spec.endpoints[tr.b], t),
+  ]);
+}
+
+export function moduleFootprint(module) {
+  const spec = getModule(module.moduleId);
+  if (!spec) return [];
+  const t = { x: module.x, y: module.y, rot: module.rot, mirror: false };
+  return [{ x: 0, y: 0 }, { x: spec.width_mm, y: 0 }, { x: spec.width_mm, y: spec.depth_mm }, { x: 0, y: spec.depth_mm }]
+    .map((p) => G.applyTransform(p, t));
+}
+
+export function moduleStyle(module) {
+  const spec = getModule(module.moduleId);
+  return { ballast: "#6b665c", rail: "#43423d", tie: "#544f47", gauge: spec ? spec.gauge_mm : 9,
+    roadbed: false, code: spec ? spec.code : 80, ratio: scaleRatio(spec ? spec.scale : "N") };
 }
 
 export function makeArea(points, material = "grass") {
@@ -127,6 +168,13 @@ export function worldConnectors(piece) {
       { x: e.x, y: e.y, a: G.normAngle(a1), idx: 1 },
     ];
   }
+  if (piece.kind === "module") {
+    const t = { x: piece.x, y: piece.y, rot: piece.rot, mirror: false };
+    return moduleLocalConns(piece).map((c, idx) => {
+      const p = G.applyTransform(c, t);
+      return { x: p.x, y: p.y, a: G.applyAngle(c.a, t), idx };
+    });
+  }
   return [];
 }
 
@@ -195,7 +243,7 @@ const CONNECT_EPS = 1.2; // mm — connectors this close are considered joined.
 export function computeOccupied(pieces) {
   const all = [];
   for (const p of pieces) {
-    if (p.kind !== "track" && p.kind !== "flex") continue;
+    if (p.kind !== "track" && p.kind !== "flex" && p.kind !== "module") continue;
     for (const c of worldConnectors(p)) {
       all.push({ pid: p.id, idx: c.idx, x: c.x, y: c.y });
     }
@@ -233,7 +281,7 @@ export function freeConnectors(pieces, excludeId = null) {
   const out = [];
   for (const p of pieces) {
     if (p.id === excludeId) continue;
-    if (p.kind !== "track" && p.kind !== "flex") continue;
+    if (p.kind !== "track" && p.kind !== "flex" && p.kind !== "module") continue;
     for (const c of worldConnectors(p)) {
       if (!occupied.has(`${p.id}:${c.idx}`)) out.push({ pieceId: p.id, ...c });
     }

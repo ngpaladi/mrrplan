@@ -63,6 +63,30 @@ def load_scales() -> list[dict]:
     return scales
 
 
+def load_modules(known_scales) -> list[dict]:
+    path = LIB_DIR / "_modules.toml"
+    if not path.exists():
+        return []
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    modules = data.get("modules", [])
+    out = []
+    for m in modules:
+        for key in ("id", "name", "width_mm", "depth_mm", "endpoints", "tracks"):
+            if key not in m:
+                raise BuildError(f"module {m.get('id', '?')} missing '{key}'")
+        if m.get("scale") and m["scale"] not in known_scales:
+            raise BuildError(f"module {m['id']}: unknown scale {m['scale']!r}")
+        for e in m["endpoints"]:
+            for key in ("x", "y", "a"):
+                _num(e[key], f"module {m['id']} endpoint.{key}")
+        n = len(m["endpoints"])
+        for t in m["tracks"]:
+            if not (0 <= t["a"] < n and 0 <= t["b"] < n):
+                raise BuildError(f"module {m['id']}: track index out of range")
+        out.append(m)
+    return out
+
+
 def validate_part(part: dict, sys_id: str, index: int) -> dict:
     where = f"{sys_id} part #{index} ({part.get('sku', '?')})"
     ptype = part.get("type")
@@ -151,12 +175,14 @@ def build() -> dict:
             }
         )
 
+    modules = load_modules(known_scales)
     bundle = {
         "version": 1,
         "generator": "build_libraries.py",
         "scales": scales,
         "systems": systems,
-        "counts": {"systems": len(systems), "parts": total_parts},
+        "modules": modules,
+        "counts": {"systems": len(systems), "parts": total_parts, "modules": len(modules)},
     }
     return bundle
 

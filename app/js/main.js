@@ -2,14 +2,14 @@
 
 import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
-import { loadLibraries, getPart, scaleRatio } from "./library.js";
+import { loadLibraries, getPart, scaleRatio, getModule } from "./library.js";
 import {
-  newScene, makeTrack, makeFlex, makeTable, makeTablePoly, makeRoom, makeText, makeArea, makeStructure, makeRoad,
-  worldConnectors, freeConnectors, flexCenterline, findPiece, pieceLength, uid, MATERIALS, ROAD_STYLES,
+  newScene, makeTrack, makeFlex, makeTable, makeTablePoly, makeRoom, makeText, makeArea, makeStructure, makeRoad, makeElevation, makeModule,
+  worldConnectors, freeConnectors, flexCenterline, findPiece, pieceLength, uid, MATERIALS, ROAD_STYLES, moduleLocalConns, moduleFootprint,
 } from "./model.js";
 import { render } from "./render.js";
 import { hitTest, hitTestAll, hitBox, hitPiece } from "./hittest.js";
-import { gridSnapPoint, snapTrackPiece, snapPointToConnector, alignTransform } from "./snap.js";
+import { gridSnapPoint, snapTrackPiece, snapPointToConnector, alignTransform, snapByLocalConns } from "./snap.js";
 import { formatLength } from "./units.js";
 import { buildLibrary, renderInspector } from "./ui.js";
 import * as IO from "./io.js";
@@ -18,7 +18,7 @@ import { EXAMPLES, buildExample } from "./examples.js";
 
 const TOOL_NAMES = {
   select: "Select", place: "Track", flex: "Flex", table: "Table",
-  room: "Room", area: "Scenery", road: "Road", structure: "Building", text: "Text", measure: "Measure",
+  room: "Room", area: "Scenery", road: "Road", structure: "Building", text: "Text", elevation: "Elevation", measure: "Measure", placemod: "Module",
 };
 
 class App {
@@ -42,6 +42,8 @@ class App {
 
     // transient gesture state
     this.ghost = null;
+    this.moduleGhost = null;
+    this.selectedModuleId = null;
     this.snapTarget = null;
     this.drag = null;         // { mode, pre, moved, ... }
     this.flexNodes = [];      // committed flex nodes (world)
@@ -141,6 +143,7 @@ class App {
       showFree: this.tool === "place" || this.tool === "flex" || this.tool === "road" || this.tool === "select",
       freeConns: this.freeConns,
       ghost: this.tool === "place" ? this.ghost : null,
+      moduleGhost: this.tool === "placemod" ? this.moduleGhost : null,
       snapTarget: this.snapTarget,
       flexPreview: this.tool === "flex" && this.flexNodes.length ? {
         nodes: this.flexNodes,
@@ -186,6 +189,8 @@ class App {
     } else {
       this.ghost = null;
     }
+    if (name === "placemod") { if (this.selectedModuleId) this.makeModuleGhost(); }
+    else { this.moduleGhost = null; }
     if (name !== "select") this.selection.clear();
     document.querySelectorAll(".tool").forEach((b) => b.classList.toggle("active", b.dataset.tool === name));
     document.getElementById("statusTool").textContent = TOOL_NAMES[name] || name;
@@ -206,6 +211,8 @@ class App {
       case "road": return `Road (${(ROAD_STYLES[this.roadStyle] || {}).name || "Paved"}) · click to route · double-click to finish`;
       case "structure": return "Drag to place a building";
       case "text": return "Click to place a label";
+      case "elevation": return "Click to drop an elevation marker (snaps to track ends)";
+      case "placemod": return "Click to place the module · R to rotate · snaps to open track ends";
       case "measure": return "Click two points to measure";
       default: return "";
     }
@@ -231,6 +238,41 @@ class App {
   makeGhost() {
     if (!this.selectedPartId) { this.ghost = null; return; }
     this.ghost = makeTrack(this.selectedPartId, this.cursorWorld.x, this.cursorWorld.y, this.placeRot, this.placeMirror);
+  }
+
+  // ---- modules -------------------------------------------------------------
+  selectModule(id) {
+    if (!getModule(id)) return;
+    this.selectedModuleId = id;
+    this.placeRot = 0;
+    this.setTool("placemod");
+    this.makeModuleGhost();
+    if (this._redrawLibrary) this._redrawLibrary();
+    this.requestRender();
+  }
+  makeModuleGhost() {
+    if (!this.selectedModuleId) { this.moduleGhost = null; return; }
+    this.moduleGhost = makeModule(this.selectedModuleId, this.cursorWorld.x, this.cursorWorld.y, this.placeRot);
+  }
+  placemodMove(world) {
+    if (!this.moduleGhost) return;
+    this.moduleGhost.rot = this.placeRot;
+    const g = gridSnapPoint(world, this.scene.grid);
+    this.moduleGhost.x = g.x; this.moduleGhost.y = g.y;
+    this.snapTarget = null;
+    if (this.scene.connectorSnap) {
+      const snap = snapByLocalConns(moduleLocalConns(this.moduleGhost), this.moduleGhost, this.freeConns, this.tolWorld(18));
+      if (snap) { this.moduleGhost.x = snap.transform.x; this.moduleGhost.y = snap.transform.y; this.moduleGhost.rot = snap.transform.rot; this.snapTarget = snap.to; }
+    }
+    this.requestRender();
+  }
+  placemodDown(world) {
+    if (!this.moduleGhost) return;
+    this.placemodMove(world);
+    const placed = { ...this.moduleGhost, id: uid("mod") };
+    this.mutate(() => this.scene.pieces.push(placed));
+    this.makeModuleGhost();
+    this.requestRender();
   }
 
   // ---- history -------------------------------------------------------------
@@ -276,6 +318,8 @@ class App {
       case "road": return this.roadPathDown(world);
       case "structure": return this.structureDown(world);
       case "text": return this.textDown(world);
+      case "elevation": return this.elevationDown(world);
+      case "placemod": return this.placemodDown(world);
       case "measure": return this.measureDown(world);
     }
   }
@@ -293,6 +337,7 @@ class App {
     switch (this.tool) {
       case "select": this.selectMove(world); break;
       case "place": this.placeMove(world); break;
+      case "placemod": this.placemodMove(world); break;
       case "flex": this.requestRender(); break;
       case "structure": if (this.rubber) { this.rubber.b = gridSnapPoint(world, this.scene.grid); this.requestRender(); } break;
       case "table":
@@ -421,7 +466,11 @@ class App {
             const g = gridSnapPoint({ x: p.x, y: p.y }, this.scene.grid);
             p.x = g.x; p.y = g.y;
           }
-        } else if (p && (p.kind === "table" || p.kind === "text") && p.x != null) {
+        } else if (p && p.kind === "module" && this.scene.connectorSnap) {
+          const snap = snapByLocalConns(moduleLocalConns(p), p, this.freeConns, this.tolWorld(16));
+          if (snap) { p.x = snap.transform.x; p.y = snap.transform.y; p.rot = snap.transform.rot; this.snapTarget = snap.to; }
+          else { const g = gridSnapPoint({ x: p.x, y: p.y }, this.scene.grid); p.x = g.x; p.y = g.y; }
+        } else if (p && (p.kind === "table" || p.kind === "text" || p.kind === "elevation") && p.x != null) {
           const g = gridSnapPoint({ x: p.x, y: p.y }, this.scene.grid);
           p.x = g.x; p.y = g.y;
         }
@@ -598,6 +647,27 @@ class App {
     this.setTool("select");
   }
 
+  // ---- elevation markers ---------------------------------------------------
+  nearestConnector(world, tol) {
+    let best = null;
+    for (const p of this.scene.pieces) {
+      if (p.kind !== "track" && p.kind !== "flex") continue;
+      for (const c of worldConnectors(p)) {
+        const d = Math.hypot(c.x - world.x, c.y - world.y);
+        if (d <= tol && (!best || d < best.d)) best = { d, c };
+      }
+    }
+    return best ? best.c : null;
+  }
+  elevationDown(world) {
+    let p = gridSnapPoint(world, this.scene.grid);
+    const c = this.nearestConnector(world, this.tolWorld(14));
+    if (c) p = { x: c.x, y: c.y };
+    const m = makeElevation(p.x, p.y, 0);
+    this.mutate(() => this.scene.pieces.push(m));
+    this.selection = new Set([m.id]); this.setTool("select");
+  }
+
   // ---- measure tool --------------------------------------------------------
   measureDown(world) {
     if (!this.measure || this.measure.done) { this.measure = { a: world, b: world, done: false, label: "0" }; }
@@ -763,7 +833,8 @@ class App {
       else if (p.kind === "table" || p.kind === "structure") { grow(p.x, p.y); grow(p.x + p.w, p.y + p.h); }
       else if (p.kind === "room" || p.kind === "area") for (const n of p.points) grow(n.x, n.y);
       else if (p.kind === "road") for (const n of p.nodes) grow(n.x, n.y);
-      else if (p.kind === "text") grow(p.x, p.y);
+      else if (p.kind === "module") for (const c of moduleFootprint(p)) grow(c.x, c.y);
+      else if (p.kind === "text" || p.kind === "elevation") grow(p.x, p.y);
     }
     if (!isFinite(b.minx)) b = { minx: -300, miny: -200, maxx: 1200, maxy: 800 };
     return b;
@@ -818,11 +889,12 @@ class App {
       case "b": this.setTool("place"); break;
       case "f": this.setTool("flex"); break;
       case "t": this.setTool("table"); break;
-      case "r": if (this.tool === "place" || this.tool === "select") this.rotateContext(e.shiftKey ? -15 : 15); else this.setTool("room"); break;
+      case "r": if (this.tool === "place" || this.tool === "placemod" || this.tool === "select") this.rotateContext(e.shiftKey ? -15 : 15); else this.setTool("room"); break;
       case "s": this.setTool("area"); break;
       case "o": this.setTool("road"); break;
       case "g": this.setTool("structure"); break;
       case "x": this.setTool("text"); break;
+      case "h": this.setTool("elevation"); break;
       case "d": this.setTool("measure"); break;
       case "m": this.mirrorContext(); break;
       case "[": this.rotateContext(-15); break;
@@ -835,7 +907,8 @@ class App {
   }
 
   rotateContext(step) {
-    if (this.tool === "place") { this.placeRot = (this.placeRot + step) % 360; this.placeMove(this.cursorWorld); }
+    if (this.tool === "placemod") { this.placeRot = (this.placeRot + step) % 360; this.placemodMove(this.cursorWorld); }
+    else if (this.tool === "place") { this.placeRot = (this.placeRot + step) % 360; this.placeMove(this.cursorWorld); }
     else if (this.selection.size) {
       this.mutate(() => { for (const id of this.selection) { const p = findPiece(this.scene, id); if (p && p.rot != null) p.rot = (p.rot + step) % 360; } });
     }

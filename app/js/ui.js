@@ -1,6 +1,6 @@
 // ui.js — builds the track-library palette and the context inspector panel.
 
-import { libraryData, getPart, scaleRatio, allScales } from "./library.js";
+import { libraryData, getPart, scaleRatio, allScales, allModules, getModule } from "./library.js";
 import { formatLength, toMm, UNIT_LABELS, defaultGridMm, defaultMajorMm } from "./units.js";
 import { pieceLength, MATERIALS, ROAD_STYLES } from "./model.js";
 
@@ -55,6 +55,30 @@ export function buildLibrary(app) {
           `<span class="p-sku">${part.sku}</span>`;
         el.onclick = () => app.selectPart(part.id);
         partsEl.appendChild(el);
+      }
+      sysEl.appendChild(partsEl);
+      listEl.appendChild(sysEl);
+    }
+
+    // Modules (T-Trak, NTRAK, Free-mo…) as placeable entities.
+    const mods = allModules().filter((m) => (scaleF === "All" || m.scale === scaleF)
+      && (!q || `${m.name} ${m.system} ${m.scale}`.toLowerCase().includes(q)));
+    if (mods.length) {
+      const sysEl = document.createElement("div"); sysEl.className = "system";
+      const collapsed = app._collapsed.has("_modules") && !q;
+      if (collapsed) sysEl.classList.add("collapsed");
+      const header = document.createElement("div"); header.className = "system-header";
+      header.innerHTML = `<div><div class="sys-name">Modules</div><div class="sys-sub">standards · ${mods.length} types</div></div><div class="chev">▾</div>`;
+      header.onclick = () => { app._collapsed.has("_modules") ? app._collapsed.delete("_modules") : app._collapsed.add("_modules"); draw(); };
+      sysEl.appendChild(header);
+      const partsEl = document.createElement("div"); partsEl.className = "parts";
+      for (const m of mods) {
+        const e = document.createElement("div");
+        e.className = "part" + (app.selectedModuleId === m.id && app.tool === "placemod" ? " selected" : "");
+        e.innerHTML = `<span class="thumb"><svg viewBox="0 0 34 20"><rect x="2" y="4" width="30" height="12" rx="1.5" fill="none" stroke="#3b6ea5" stroke-width="1.5"/><path d="M2 9h30M2 12h30" stroke="#888" stroke-width="1"/></svg></span>` +
+          `<span class="p-name">${m.name}</span><span class="p-sku">${m.scale}</span>`;
+        e.onclick = () => app.selectModule(m.id);
+        partsEl.appendChild(e);
       }
       sysEl.appendChild(partsEl);
       listEl.appendChild(sysEl);
@@ -124,6 +148,12 @@ export function renderInspector(app) {
     body.appendChild(el(`<p class="hint">Click to route a road, double-click (or Enter) to finish. Paved and highway roads get lane markings; gravel and dirt don't.</p>`));
     return;
   }
+  if (app.tool === "placemod") {
+    titleEl.textContent = "Module";
+    const m = app.selectedModuleId ? getModule(app.selectedModuleId) : null;
+    body.appendChild(el(`<p class="hint">${m ? "<b>" + m.name + "</b> — " : ""}click to place. Press <b>R</b> to rotate; the standard track ends snap to other modules and to plain track.</p>`));
+    return;
+  }
   if (app.tool === "table") {
     titleEl.textContent = "Benchwork";
     body.appendChild(el(`<p class="hint"><b>Drag</b> to draw a rectangular baseboard, or <b>click</b> corners to build an L-shape, U-shape or any polygon (double-click / Enter to finish, Esc to cancel).</p>`));
@@ -136,7 +166,8 @@ export function renderInspector(app) {
 
 function titleFor(p) {
   if (p.kind === "track") { const part = getPart(p.partId); return part ? part.name : "Track"; }
-  return ({ flex: "Flex track", table: "Baseboard", room: "Room", area: "Scenery", road: "Road", structure: "Building", text: "Text label" })[p.kind] || "Object";
+  if (p.kind === "module") { const m = getModule(p.moduleId); return m ? m.name : "Module"; }
+  return ({ flex: "Flex track", table: "Baseboard", room: "Room", area: "Scenery", road: "Road", structure: "Building", text: "Text label", elevation: "Elevation marker" })[p.kind] || "Object";
 }
 
 function materialPicker(current, onPick) {
@@ -284,12 +315,18 @@ function renderPieceInspector(app, body, p) {
   if (p.kind === "area") {
     body.appendChild(field("Material", materialSelect(p.material, (m) => app.mutate(() => { p.material = m; }))));
     if (p.material === "water") {
+      body.appendChild(rangeField("Water depth", p.depth != null ? p.depth : 0.55,
+        (v) => { p.depth = v; app.requestRender(); }, (v) => app.mutate(() => { p.depth = v; })));
       const bsel = document.createElement("select");
       bsel.innerHTML = [["", "Default (" + (s.bridgeStyle || "truss") + ")"], ["truss", "Truss"], ["girder", "Girder"], ["none", "None"]]
         .map(([v, n]) => `<option value="${v}">${n}</option>`).join("");
       bsel.value = p.bridge || "";
       bsel.onchange = () => app.mutate(() => { if (bsel.value) p.bridge = bsel.value; else delete p.bridge; });
       body.appendChild(field("Bridge where track crosses", bsel));
+    }
+    if (p.material === "forest") {
+      body.appendChild(rangeField("Tree density", p.treeDensity != null ? p.treeDensity : 0.75,
+        (v) => { p.treeDensity = v; app.requestRender(); }, (v) => app.mutate(() => { p.treeDensity = v; })));
     }
     const defFrac = app.scene.blendScenery !== false ? 0.5 : 0;
     body.appendChild(rangeField("Edge blend", p.blend != null ? p.blend : defFrac,
@@ -321,6 +358,25 @@ function renderPieceInspector(app, body, p) {
       const n = parseFloat(v); if (isFinite(n) && n > 0) app.mutate(() => { p.width = toMm(n, s.units, ratio); });
     }, "number")));
     body.appendChild(el(`<p class="hint">Drag the road's nodes with the Select tool to reshape it.</p>`));
+    body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
+    return;
+  }
+  if (p.kind === "module") {
+    const m = getModule(p.moduleId);
+    if (m) { body.appendChild(kv("Standard", m.system)); body.appendChild(kv("Size", `${Math.round(m.width_mm)} × ${Math.round(m.depth_mm)} mm`)); body.appendChild(kv("Mainlines", String(m.tracks.length))); }
+    body.appendChild(field("Rotation", rotationRow(app, p)));
+    body.appendChild(el(`<p class="hint">A modular baseboard with standard track ends that snap to other modules and to plain track.</p>`));
+    body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
+    return;
+  }
+  if (p.kind === "elevation") {
+    const eu = radiusUnit(s.units);
+    const val = eu === "mm" ? (p.value || 0) : (p.value || 0) / 25.4;
+    body.appendChild(field(`Elevation (${eu})`, input(String(Math.round(val * 1000) / 1000), (v) => {
+      const n = parseFloat(v); if (isFinite(n)) app.mutate(() => { p.value = eu === "mm" ? n : n * 25.4; });
+    }, "number")));
+    body.appendChild(field("Label (optional)", input(p.label || "", (v) => app.mutate(() => { p.label = v; }), "text")));
+    body.appendChild(el(`<p class="hint">Mark the height of a track point to plan grades. Leave the label blank to show the elevation value.</p>`));
     body.appendChild(button("Delete (Del)", () => app.deleteSelection(), "btn-block btn-danger"));
     return;
   }

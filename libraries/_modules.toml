@@ -1,0 +1,70 @@
+# Modular layout standards as placeable entities. Each module is a standard
+# baseboard with fixed dimensions and mainline track endpoints, so modules snap
+# to each other and to ordinary track. Local origin = front-left corner;
+# x -> right (length), y -> back (depth), all in millimetres.
+# Endpoint angle `a` is the outward direction in degrees. `tracks` are pairs of
+# endpoint indices joined by a straight mainline. Filenames beginning with "_"
+# are metadata, not track systems.
+
+[[modules]]
+id = "ttrak-single-n"
+name = "T-Trak Single"
+system = "T-Trak"
+scale = "N"
+width_mm = 308
+depth_mm = 210
+gauge_mm = 9
+code = 80
+endpoints = [ {x=0,y=40,a=180}, {x=0,y=73,a=180}, {x=308,y=40,a=0}, {x=308,y=73,a=0} ]
+tracks = [ {a=0,b=2}, {a=1,b=3} ]
+
+[[modules]]
+id = "ttrak-double-n"
+name = "T-Trak Double"
+system = "T-Trak"
+scale = "N"
+width_mm = 620
+depth_mm = 210
+gauge_mm = 9
+code = 80
+endpoints = [ {x=0,y=40,a=180}, {x=0,y=73,a=180}, {x=620,y=40,a=0}, {x=620,y=73,a=0} ]
+tracks = [ {a=0,b=2}, {a=1,b=3} ]
+
+[[modules]]
+id = "ntrak-standard-n"
+name = "NTRAK Standard (4 ft)"
+system = "NTRAK"
+scale = "N"
+width_mm = 1219
+depth_mm = 610
+gauge_mm = 9
+code = 80
+endpoints = [
+  {x=0,y=127,a=180}, {x=0,y=165,a=180}, {x=0,y=203,a=180},
+  {x=1219,y=127,a=0}, {x=1219,y=165,a=0}, {x=1219,y=203,a=0},
+]
+tracks = [ {a=0,b=3}, {a=1,b=4}, {a=2,b=5} ]
+
+[[modules]]
+id = "freemo-ho"
+name = "Free-mo (HO endplate)"
+system = "Free-mo"
+scale = "HO"
+width_mm = 1220
+depth_mm = 610
+gauge_mm = 16.5
+code = 83
+endpoints = [ {x=0,y=305,a=180}, {x=1220,y=305,a=0} ]
+tracks = [ {a=0,b=1} ]
+
+[[modules]]
+id = "freemon-n"
+name = "Free-moN (N endplate)"
+system = "Free-moN"
+scale = "N"
+width_mm = 1000
+depth_mm = 400
+gauge_mm = 9
+code = 55
+endpoints = [ {x=0,y=200,a=180}, {x=1000,y=200,a=0} ]
+tracks = [ {a=0,b=1} ]

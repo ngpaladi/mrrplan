@@ -1,12 +1,12 @@
 // hittest.js — pick the topmost piece under a world point.
 
 import * as G from "./geometry.js";
-import { centerlinePolyline, pieceStyle, pathCenterline } from "./model.js";
+import { centerlinePolyline, pieceStyle, pathCenterline, moduleFootprint } from "./model.js";
 
 // worldTol: pick tolerance in mm (usually a few px worth).
 export function hitTest(scene, world, worldTol) {
   // Topmost first (reverse of paint order): text over track over buildings…
-  for (const kind of ["text", "track", "flex", "structure", "road", "table", "area", "room"]) {
+  for (const kind of ["elevation", "text", "track", "flex", "structure", "road", "table", "module", "area", "room"]) {
     for (let i = scene.pieces.length - 1; i >= 0; i--) {
       const p = scene.pieces[i];
       if (p.kind !== kind) continue;
@@ -19,7 +19,7 @@ export function hitTest(scene, world, worldTol) {
 // All pieces under a world point, topmost-first (same z-order as hitTest).
 export function hitTestAll(scene, world, worldTol) {
   const out = [];
-  for (const kind of ["text", "track", "flex", "structure", "road", "table", "area", "room"]) {
+  for (const kind of ["elevation", "text", "track", "flex", "structure", "road", "table", "module", "area", "room"]) {
     for (let i = scene.pieces.length - 1; i >= 0; i--) {
       const p = scene.pieces[i];
       if (p.kind !== kind) continue;
@@ -48,6 +48,9 @@ export function hitPiece(p, world, worldTol) {
     const dx = world.x - p.x, dy = world.y - p.y;
     return Math.abs(dy) <= p.size * 0.8 && dx >= -p.size && dx <= p.size * Math.max(3, p.text.length * 0.6);
   }
+  if (p.kind === "elevation") {
+    return Math.hypot(world.x - p.x, world.y - p.y) <= Math.max(worldTol, 30);
+  }
   if (p.kind === "structure") {
     const local = G.inverseTransform(world, { x: p.x, y: p.y, rot: p.rot, mirror: false });
     return local.x >= -worldTol && local.y >= -worldTol && local.x <= p.w + worldTol && local.y <= p.h + worldTol;
@@ -57,6 +60,9 @@ export function hitPiece(p, world, worldTol) {
     const pts = pathCenterline(p.nodes);
     for (let i = 1; i < pts.length; i++) if (G.pointToSegment(world, pts[i - 1], pts[i]).dist <= tol) return true;
     return false;
+  }
+  if (p.kind === "module") {
+    return pointInPolygon(world, moduleFootprint(p));
   }
   if (p.kind === "area") {
     return pointInPolygon(world, p.points);
@@ -93,12 +99,15 @@ export function hitBox(scene, box) {
     } else if (p.kind === "road") {
       if (p.nodes.some((pt) => inBox(pt, box))) ids.push(p.id);
       continue;
+    } else if (p.kind === "module") {
+      if (moduleFootprint(p).some((pt) => inBox(pt, box))) ids.push(p.id);
+      continue;
     } else if (p.kind === "table" && p.points) {
       if (p.points.some((pt) => inBox(pt, box))) ids.push(p.id);
       continue;
     } else if (p.kind === "table" || p.kind === "structure") {
       ref = { x: p.x + p.w / 2, y: p.y + p.h / 2 };
-    } else if (p.kind === "text") {
+    } else if (p.kind === "text" || p.kind === "elevation") {
       ref = { x: p.x, y: p.y };
     } else if (p.kind === "area" || p.kind === "room") {
       if (p.points.some((pt) => inBox(pt, box))) ids.push(p.id);

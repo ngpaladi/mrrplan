@@ -47,9 +47,13 @@ your benchwork and room, add scenery and buildings, and export a
   automatically across the whole crossing (**truss or girder**); wherever a road
   crosses track, a paved **level crossing** is drawn with the rails running
   through it.
-- **Elevation, tunnels & terrain** — give track a **height**, mark it as a
-  **tunnel** (hidden dashed track with stone portals), and add **contour lines**
-  to scenery to shape hills.
+- **Elevation, tunnels & terrain** — give track a **height**, drop **labelled
+  elevation markers** at track points to plan grades, mark track as a **tunnel**
+  (hidden dashed track with stone portals), and add **contour lines** to scenery.
+- **Modules** — place standard **T-Trak, NTRAK and Free-mo** modules; their
+  mainline ends snap to each other and to plain track.
+- **Tunable scenery** — per-shape **tree density** for forests and **depth** for
+  water, plus per-shape edge blend.
 - **Easy layer selection** — click again at the same spot (or **Alt-click**) to
   cycle down through overlapping pieces and grab what's underneath.
 - **Close gaps** — bridge nearby open track ends with an exact flex piece in one

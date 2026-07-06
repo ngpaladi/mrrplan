@@ -2,9 +2,10 @@
 
 import * as G from "./geometry.js";
 import * as Cam from "./camera.js";
-import { render, lighten, darken, trackDims, roadStyle, computeBridgeSpans, resampleByLength, textFont, gradeCrossings } from "./render.js";
-import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS, ROAD_STYLES, pathCenterline, worldConnectors } from "./model.js";
+import { render, lighten, darken, trackDims, roadStyle, computeBridgeSpans, resampleByLength, textFont, gradeCrossings, treeStep, elevLabel } from "./render.js";
+import { centerlinePolyline, pieceStyle, flexCenterline, MATERIALS, ROAD_STYLES, pathCenterline, worldConnectors, moduleThroughPaths, moduleFootprint, moduleStyle } from "./model.js";
 import { pointInPolygon } from "./hittest.js";
+import { getModule } from "./library.js";
 
 // ---- Content bounds ----------------------------------------------------------
 
@@ -81,10 +82,11 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
     for (const pt of p.points) { cx += pt.x - box.minx; cy += pt.y - box.miny; }
     cx /= p.points.length; cy /= p.points.length;
     for (const pt of p.points) mr = Math.max(mr, Math.hypot((pt.x - box.minx) - cx, (pt.y - box.miny) - cy));
+    const dp = p.depth != null ? p.depth : 0.55;
     defs.push(
       `<radialGradient id="w-${p.id}" gradientUnits="userSpaceOnUse" cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(mr * 0.98)}">` +
-      `<stop offset="0" stop-color="${darken(mat.fill, 0.4)}" stop-opacity="0.62"/>` +
-      `<stop offset="0.55" stop-color="${darken(mat.fill, 0.26)}" stop-opacity="0.34"/>` +
+      `<stop offset="0" stop-color="${darken(mat.fill, 0.3 + dp * 0.3)}" stop-opacity="${fmt(Math.min(0.9, 0.15 + dp))}"/>` +
+      `<stop offset="0.5" stop-color="${darken(mat.fill, 0.2 + dp * 0.18)}" stop-opacity="${fmt(Math.min(0.6, dp * 0.6))}"/>` +
       `<stop offset="1" stop-color="${darken(mat.fill, 0.2)}" stop-opacity="0"/></radialGradient>`
     );
   }
@@ -170,6 +172,18 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
     );
   }
 
+  // modules: footprint + through-track (drawn under regular track)
+  for (const p of scene.pieces) if (p.kind === "module") {
+    const spec = getModule(p.moduleId), st = moduleStyle(p), fp = moduleFootprint(p);
+    const dfp = fp.map((pt, i) => `${i ? "L" : "M"}${off(pt)}`).join(" ") + " Z";
+    parts.push(`<path d="${dfp}" fill="#efe6d2" stroke="#3b6ea5" stroke-width="2" stroke-dasharray="7 4"/>`);
+    for (const path of moduleThroughPaths(p)) parts.push(trackPathSVG(path, st, box));
+    if (spec) {
+      let cx = 0, cy = 0; for (const pt of fp) { cx += pt.x; cy += pt.y; } cx = cx / 4 - box.minx; cy = cy / 4 - box.miny;
+      parts.push(`<text x="${fmt(cx)}" y="${fmt(cy)}" font-size="14" font-weight="600" fill="#2d3c58" text-anchor="middle" dominant-baseline="middle">${escapeXML(spec.name)}</text>`);
+    }
+  }
+
   // bridge decks (under the track)
   const bridges = computeBridgeSpans(scene);
   for (const s of bridges) {
@@ -249,6 +263,17 @@ export function exportSVG(scene, { includeGrid = false, title = "" } = {}) {
     );
   }
 
+  // elevation markers
+  for (const p of scene.pieces) if (p.kind === "elevation") {
+    const label = elevLabel(p, scene);
+    parts.push(
+      `<g transform="translate(${fmt(p.x - box.minx)},${fmt(p.y - box.miny)})">` +
+      `<path d="M0,0L-6,-11L6,-11Z" fill="#c0392b" stroke="#fff" stroke-width="1"/><circle r="2" fill="#fff"/>` +
+      `<rect x="8" y="-22" width="${fmt(label.length * 7 + 9)}" height="16" rx="3" fill="rgba(255,255,255,0.94)" stroke="rgba(0,0,0,0.15)"/>` +
+      `<text x="12.5" y="-13.5" font-size="11" font-weight="600" fill="#b23b2e" dominant-baseline="middle">${escapeXML(label)}</text></g>`
+    );
+  }
+
   if (title) parts.push(`<title>${escapeXML(title)}</title>`);
   parts.push("</svg>");
   return parts.join("\n");
@@ -301,8 +326,24 @@ function bridgeSidesSVG(s, box) {
   return out.join("");
 }
 
+function trackPathSVG(pts, st, box) {
+  if (pts.length < 2) return "";
+  const d = trackDims(st);
+  const out = [];
+  out.push(polyPath(pts, box, lighten(st.ballast, 0.18), d.ballastToe, true));
+  out.push(polyPath(pts, box, st.ballast, d.ballastTop, true));
+  out.push(tiesAlongSVG(pts, st, box));
+  const rw = Math.max(0.3, d.railHead);
+  out.push(offsetPath(pts, st.gauge / 2, box, st.rail, rw));
+  out.push(offsetPath(pts, -st.gauge / 2, box, st.rail, rw));
+  return out.join("");
+}
+
 function tiesSVG(piece, st, box) {
-  const pts = centerlinePolyline(piece, 3);
+  return tiesAlongSVG(centerlinePolyline(piece, 3), st, box);
+}
+
+function tiesAlongSVG(pts, st, box) {
   if (pts.length < 2) return "";
   const d = trackDims(st);
   const spacing = d.tieSpacing;
@@ -340,7 +381,7 @@ function gridSVG(scene, box) {
 function forestTuftsSVG(area, box) {
   let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
   for (const p of area.points) { minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); }
-  const step = 78, r = 30;
+  const step = treeStep(area.treeDensity), r = step * 0.4;
   const circles = [];
   for (let x = minx; x <= maxx; x += step) {
     for (let y = miny; y <= maxy; y += step) {

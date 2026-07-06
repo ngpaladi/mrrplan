@@ -32,6 +32,8 @@ export function scaleInfo(scaleId) {
   return (DATA.scales || []).find((x) => x.id === scaleId) || null;
 }
 export function allScales() { return DATA ? DATA.scales : []; }
+export function allModules() { return DATA && DATA.modules ? DATA.modules : []; }
+export function getModule(id) { return allModules().find((m) => m.id === id) || null; }
 
 // Visual style for a part/piece (colours + gauge + scale ratio for rendering).
 export function partStyle(part) {
