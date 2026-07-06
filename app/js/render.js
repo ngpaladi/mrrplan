@@ -894,16 +894,17 @@ function drawTies(ctx, cam, piece, st) {
 }
 
 // Ballast + ties + rails along an arbitrary world polyline (used by modules).
+// Butt caps so module ends meet flush at the baseboard edge (no rounded bulge).
 function drawTrackPath(ctx, cam, pts, st) {
   if (pts.length < 2) return;
   const z = cam.zoom, d = trackDims(st);
   ctx.save();
-  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.lineCap = "butt"; ctx.lineJoin = "round";
   ctx.strokeStyle = lighten(st.ballast, 0.18); ctx.lineWidth = Math.max(2.5, d.ballastToe * z); strokePolyline(ctx, cam, pts);
   ctx.strokeStyle = st.ballast; ctx.lineWidth = Math.max(2, d.ballastTop * z); strokePolyline(ctx, cam, pts);
   if (z > 0.18) drawTiesPolyline(ctx, cam, pts, st);
   if (z > 0.05) {
-    ctx.strokeStyle = st.rail; ctx.lineCap = "butt";
+    ctx.strokeStyle = st.rail;
     ctx.lineWidth = Math.max(0.7, Math.min(3.4, d.railHead * z * 2.2));
     strokeOffsetPolyline(ctx, cam, pts, st.gauge / 2);
     strokeOffsetPolyline(ctx, cam, pts, -st.gauge / 2);

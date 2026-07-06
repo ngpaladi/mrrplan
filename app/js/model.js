@@ -74,15 +74,45 @@ export function moduleLocalConns(module) {
   return spec ? spec.endpoints : [];
 }
 
-// World-space through-track polylines for a module (for drawing).
+// World-space through-track polylines for a module (for drawing). A track is a
+// straight line between its two endpoints, or — if it carries a radius/centre —
+// a straight lead + 90° arc + straight lead (corner modules).
 export function moduleThroughPaths(module) {
   const spec = getModule(module.moduleId);
   if (!spec) return [];
   const t = { x: module.x, y: module.y, rot: module.rot, mirror: false };
-  return spec.tracks.map((tr) => [
-    G.applyTransform(spec.endpoints[tr.a], t),
-    G.applyTransform(spec.endpoints[tr.b], t),
-  ]);
+  return spec.tracks.map((tr) => {
+    const A = spec.endpoints[tr.a], B = spec.endpoints[tr.b];
+    const local = tr.r ? cornerPath(A, B, tr.cx, tr.cy, tr.r) : [{ x: A.x, y: A.y }, { x: B.x, y: B.y }];
+    return local.map((p) => G.applyTransform(p, t));
+  });
+}
+
+function leadPoint(P, d, cx, cy, r) {
+  const px = P.x - cx, py = P.y - cy;
+  const b = 2 * (px * d.x + py * d.y);
+  const c = px * px + py * py - r * r;
+  const disc = b * b - 4 * c;
+  if (disc < 0) return { x: P.x, y: P.y };
+  const s = Math.sqrt(disc);
+  let t = (-b - s) / 2; if (t < 0) t = (-b + s) / 2;
+  return { x: P.x + d.x * t, y: P.y + d.y * t };
+}
+
+function cornerPath(A, B, cx, cy, r) {
+  const dA = { x: -Math.cos(A.a * G.DEG), y: -Math.sin(A.a * G.DEG) }; // into module
+  const dB = { x: -Math.cos(B.a * G.DEG), y: -Math.sin(B.a * G.DEG) };
+  const TA = leadPoint(A, dA, cx, cy, r);
+  const TB = leadPoint(B, dB, cx, cy, r);
+  const pts = [{ x: A.x, y: A.y }, TA];
+  let a0 = Math.atan2(TA.y - cy, TA.x - cx), a1 = Math.atan2(TB.y - cy, TB.x - cx);
+  let sweep = a1 - a0;
+  while (sweep <= -Math.PI) sweep += 2 * Math.PI;
+  while (sweep > Math.PI) sweep -= 2 * Math.PI;
+  const n = Math.max(6, Math.ceil(Math.abs(sweep) / (Math.PI / 24)));
+  for (let i = 1; i <= n; i++) { const a = a0 + sweep * (i / n); pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }); }
+  pts.push({ x: B.x, y: B.y });
+  return pts;
 }
 
 export function moduleFootprint(module) {

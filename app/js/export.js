@@ -330,8 +330,10 @@ function trackPathSVG(pts, st, box) {
   if (pts.length < 2) return "";
   const d = trackDims(st);
   const out = [];
-  out.push(polyPath(pts, box, lighten(st.ballast, 0.18), d.ballastToe, true));
-  out.push(polyPath(pts, box, st.ballast, d.ballastTop, true));
+  // butt caps (flush module ends) but round joins (smooth arcs)
+  const dstr = pts.map((p, i) => `${i ? "L" : "M"}${fmt(p.x - box.minx)},${fmt(p.y - box.miny)}`).join(" ");
+  out.push(`<path d="${dstr}" fill="none" stroke="${lighten(st.ballast, 0.18)}" stroke-width="${fmt(d.ballastToe)}" stroke-linejoin="round" stroke-linecap="butt"/>`);
+  out.push(`<path d="${dstr}" fill="none" stroke="${st.ballast}" stroke-width="${fmt(d.ballastTop)}" stroke-linejoin="round" stroke-linecap="butt"/>`);
   out.push(tiesAlongSVG(pts, st, box));
   const rw = Math.max(0.3, d.railHead);
   out.push(offsetPath(pts, st.gauge / 2, box, st.rail, rw));

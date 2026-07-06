@@ -2705,6 +2705,102 @@
    ]
   },
   {
+   "id": "ttrak-corner-left-n",
+   "name": "T-Trak Corner (Left)",
+   "system": "T-Trak",
+   "scale": "N",
+   "width_mm": 365,
+   "depth_mm": 365,
+   "gauge_mm": 9,
+   "code": 80,
+   "endpoints": [
+    {
+     "x": 0,
+     "y": 40,
+     "a": 180
+    },
+    {
+     "x": 0,
+     "y": 73,
+     "a": 180
+    },
+    {
+     "x": 40,
+     "y": 0,
+     "a": 270
+    },
+    {
+     "x": 73,
+     "y": 0,
+     "a": 270
+    }
+   ],
+   "tracks": [
+    {
+     "a": 0,
+     "b": 2,
+     "r": 282,
+     "cx": 322,
+     "cy": 322
+    },
+    {
+     "a": 1,
+     "b": 3,
+     "r": 249,
+     "cx": 322,
+     "cy": 322
+    }
+   ]
+  },
+  {
+   "id": "ttrak-corner-right-n",
+   "name": "T-Trak Corner (Right)",
+   "system": "T-Trak",
+   "scale": "N",
+   "width_mm": 365,
+   "depth_mm": 365,
+   "gauge_mm": 9,
+   "code": 80,
+   "endpoints": [
+    {
+     "x": 365,
+     "y": 40,
+     "a": 0
+    },
+    {
+     "x": 365,
+     "y": 73,
+     "a": 0
+    },
+    {
+     "x": 325,
+     "y": 0,
+     "a": 270
+    },
+    {
+     "x": 292,
+     "y": 0,
+     "a": 270
+    }
+   ],
+   "tracks": [
+    {
+     "a": 0,
+     "b": 2,
+     "r": 282,
+     "cx": 43,
+     "cy": 322
+    },
+    {
+     "a": 1,
+     "b": 3,
+     "r": 249,
+     "cx": 43,
+     "cy": 322
+    }
+   ]
+  },
+  {
    "id": "ntrak-standard-n",
    "name": "NTRAK Standard (4 ft)",
    "system": "NTRAK",
@@ -2820,6 +2916,6 @@
  "counts": {
   "systems": 13,
   "parts": 206,
-  "modules": 5
+  "modules": 7
  }
 }
